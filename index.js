@@ -47,7 +47,13 @@ function packageDirectory(profileDir, packageName) {
 }
 
 function emptyInventory() {
-  return { plugins: [], unattributedTools: [], summary: { ...EMPTY_SUMMARY }, llmCandidates: [] }
+  return {
+    plugins: [],
+    unattributedTools: [],
+    summary: { ...EMPTY_SUMMARY },
+    llmCandidates: [],
+    usageLeaderboard: [],
+  }
 }
 
 export async function apply(ctx, rawConfig = {}) {
@@ -149,6 +155,7 @@ export async function apply(ctx, rawConfig = {}) {
       startedAt: state.startedAt,
       plugins: inventory.plugins,
       unattributedTools: inventory.unattributedTools,
+      usageLeaderboard: Array.isArray(inventory.usageLeaderboard) ? inventory.usageLeaderboard : [],
       activeBrakes: brakes,
       alerts: state.alerts.slice(0, 50),
       llm: {
@@ -251,6 +258,7 @@ export async function apply(ctx, rawConfig = {}) {
       unattributedTools: views.unattributedTools,
       summary: views.summary,
       llmCandidates,
+      usageLeaderboard: views.usageLeaderboard ?? [],
     }
   }
 

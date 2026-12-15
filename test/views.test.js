@@ -267,3 +267,24 @@ test('historical unattributed tools stay visible', () => {
   assert.equal(result.unattributedTools[0].calls, 1)
   assert.equal(result.unattributedTools[0].current, false)
 })
+
+test('usage leaderboard ranks plugins by attributed tool calls and skips zero-call plugins', () => {
+  const state = createState(1000)
+  recordCall(state, { tool: 'alpha', at: 1001, durationMs: 1, error: false })
+  recordCall(state, { tool: 'alpha', at: 1002, durationMs: 1, error: false })
+  recordCall(state, { tool: 'alpha', at: 1003, durationMs: 1, error: true })
+  recordCall(state, { tool: 'beta', at: 1004, durationMs: 1, error: false })
+  const result = buildPluginViews({
+    bundles: [makeBundle('@test/a'), makeBundle('@test/b'), makeBundle('@test/c')],
+    plugins: [makePlugin('@test/a'), makePlugin('@test/b'), makePlugin('@test/c')],
+    owners: { alpha: '@test/a', beta: '@test/b', gamma: '@test/c' },
+    toolNames: ['alpha', 'beta', 'gamma'],
+    state,
+    config,
+    now: 1005,
+  })
+  assert.deepEqual(result.usageLeaderboard, [
+    { name: '@test/a', title: '@test/a', calls: 3 },
+    { name: '@test/b', title: '@test/b', calls: 1 },
+  ])
+})

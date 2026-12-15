@@ -14,12 +14,17 @@ Install this bundle in the current profile, reload the page, then open **Plugins
 - tools currently paused by the monitor, with a **Resume** control;
 - recent loop, high-error-rate, and slow-call alerts.
 - a **Model calls** section with the rolling token/call window, model-call anomalies, per-session state, a desktop-notification control, and an **Auto-pause** switch.
+- a **Plugin usage leaderboard** ranking up to 10 profile plugins by attributed tool-call count.
 
 The monitor only shows the profile it is running in. It does not read other profiles.
 
 ## Managing plugins
 
 The **Enable** / **Disable** button on a card calls DSH's plugin manager for that bundle; it is a real change, not a monitor-only toggle. The route is authorized like the overview, and the Host only accepts bundle names present in the current inventory. After a change the tab refreshes itself; a change that needs a DSH restart or a plugin-manager failure is reported in a banner at the top of the tab. The **Open plugin page** button switches to the Installed tab for the same bundle.
+
+## Plugin usage leaderboard
+
+The **Plugin usage leaderboard** ranks up to 10 profile-installed plugins by total attributed tool-call count. Counts are cumulative over retained statistics, include tool calls only (not UI activity or LLM requests), and hide plugins with zero calls. Tool ownership comes from the same source-scan inference as the plugin cards, so calls that cannot be attributed are excluded. The section sits below Model calls and above the plugin filters.
 
 ## Model-call watchdog
 
@@ -132,6 +137,7 @@ Stats are stored locally at `$DSH_HOME/plugin-usage-monitor/<profile>.json`. The
 - The tab needs the Host route `/__plugin-usage/overview`; if it is unreachable, the tab shows a retryable error instead of an empty list.
 - Tool history is kept only through recorded statistics and source scanning; there is no durable per-tool ownership table independent of the bundle source.
 - Model-call alerts cannot precisely identify a plugin package; candidate plugins are source-scan inferences, and a model request a plugin sends directly outside DSH's model runtime is invisible to the watchdog and cannot be paused.
+- The plugin usage leaderboard counts attributed tool calls only; it excludes model-call counts (not attributable to a plugin), UI/theme activity, and unattributed tool calls, and hides plugins with zero calls.
 - The token leaderboard ranks sessions, not plugins, and its totals include provider-reported tokens (which may include cached prompt tokens) from retained session aggregates.
 - Token rules depend on provider-reported usage. When some calls omit usage, the effective-token rule is evaluated over the reported subtotal as a lower bound and the alert marks the data partial.
 - Provider-reported total tokens include cache reads, which can dominate a long-context session (for example, over 99% of the provider total). `token_burn` now uses effective tokens, so that cached context alone does not trigger it; the default `tokenBudget` is 300000 effective tokens. Totals shown in the window metric and leaderboard still include cache reads.

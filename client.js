@@ -178,6 +178,10 @@ window.__ModuleLoader__.load({
         llmLeaderboardTitle: 'Token 用量排行',
         llmLeaderboardHint: '按会话累计的 provider 总 token（含缓存读取），前 10 名；无法精确归到插件。',
         llmLeaderboardEmpty: '还没有 token 用量数据。',
+        usageLeaderboardTitle: '插件使用次数排行',
+        usageLeaderboardHint: '按已归属到插件的工具调用次数排序，前 10 名；工具归属为源码推断，未归属调用不计入。',
+        usageLeaderboardEmpty: '还没有已归属到插件的工具调用记录。',
+        usageLeaderboardTimes: '次',
         llmDisableConfirm: '确认停用这个候选插件？它只是候选，停用会影响正在使用它的会话。',
         llmConfirmDisable: '确认停用',
         llmCancel: '取消',
@@ -368,6 +372,10 @@ window.__ModuleLoader__.load({
         llmLeaderboardTitle: 'Token usage leaderboard',
         llmLeaderboardHint: 'Top 10 sessions by provider-reported total tokens (including cached reads); cannot be attributed to a plugin.',
         llmLeaderboardEmpty: 'No token usage data yet.',
+        usageLeaderboardTitle: 'Plugin usage leaderboard',
+        usageLeaderboardHint: 'Top 10 plugins by attributed tool-call count; ownership is inferred and unattributed calls are excluded.',
+        usageLeaderboardEmpty: 'No attributed plugin tool calls recorded yet.',
+        usageLeaderboardTimes: 'calls',
         llmDisableConfirm: 'Disable this candidate plugin? It is only a candidate and disabling it affects sessions using it.',
         llmConfirmDisable: 'Disable',
         llmCancel: 'Cancel',
@@ -528,6 +536,14 @@ window.__ModuleLoader__.load({
 .pum-llm-leaderboard-rank { flex:none; min-width:18px; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
 .pum-llm-leaderboard-session { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-primary); }
 .pum-llm-leaderboard-metric { flex:none; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
+.pum-usage-leaderboard-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; }
+.pum-usage-leaderboard-row { display:flex; align-items:baseline; gap:8px; padding:6px 0; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px; }
+.pum-usage-leaderboard-row:first-child { border-top:0; }
+.pum-usage-leaderboard-rank { flex:none; min-width:18px; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
+.pum-usage-leaderboard-main { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; }
+.pum-usage-leaderboard-title { color:var(--dsw-alias-label-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pum-usage-leaderboard-name { font-size:11px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.pum-usage-leaderboard-count { flex:none; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
 .pum-llm-pauses { display:flex; flex-direction:column; gap:6px; }
 .pum-llm-pause { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:6px 0; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px; }
 .pum-llm-pause:first-child { border-top:0; }
@@ -1706,6 +1722,29 @@ window.__ModuleLoader__.load({
           return h('section', { className: 'pum-section pum-llm-section' }, header, ...content)
         }
 
+        function renderUsageLeaderboard() {
+          const board = Array.isArray(data?.usageLeaderboard) ? data.usageLeaderboard : []
+          return h('section', { className: 'pum-section pum-usage-leaderboard-section' },
+            h('div', { className: 'pum-section-head' },
+              h('h3', { className: 'pum-section-title' }, t('usageLeaderboardTitle')),
+              h('span', { className: 'pum-section-hint' }, t('usageLeaderboardHint')),
+            ),
+            board.length === 0
+              ? h('div', { className: 'pum-muted' }, t('usageLeaderboardEmpty'))
+              : h('ol', { className: 'pum-usage-leaderboard-list' }, board.map((entry, index) => h('li', {
+                className: 'pum-usage-leaderboard-row',
+                key: entry.name,
+              },
+                h('span', { className: 'pum-usage-leaderboard-rank' }, String(index + 1)),
+                h('span', { className: 'pum-usage-leaderboard-main' },
+                  h('span', { className: 'pum-usage-leaderboard-title' }, entry.title ?? entry.name),
+                  h('span', { className: 'pum-usage-leaderboard-name' }, entry.name),
+                ),
+                h('span', { className: 'pum-usage-leaderboard-count' }, `${formatNumber(entry.calls ?? 0, locale)} ${t('usageLeaderboardTimes')}`),
+              ))),
+          )
+        }
+
         const header = h('div', { className: 'pum-toolbar' },
           h('div', { className: 'pum-heading' },
             h('h2', { className: 'pum-title' }, t('title')),
@@ -1787,6 +1826,7 @@ window.__ModuleLoader__.load({
               : h('div', { className: `pum-stat${stat.tone}`, key: stat.key }, inner)
           })),
           renderLlmSection(),
+          renderUsageLeaderboard(),
           plugins.length > 0 ? h('div', { className: 'pum-filters', role: 'group', 'aria-label': t('filtersLabel') }, filters.map(([value, label]) => h('button', {
             type: 'button',
             key: value,
