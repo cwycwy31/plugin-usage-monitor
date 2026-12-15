@@ -269,6 +269,19 @@ test('a stalled open call creates an alert and a sticky auto-pause', () => {
   assert.equal(watch.tick(), false)
 })
 
+test('chunks reset the stalled inactivity timer', () => {
+  const { watch, state, clock } = setup(quiet({ stallMs: 1000 }))
+  const id = request(watch)
+  clock.now += 900
+  watch.observeChunk(id, { type: 'text', text: 'still generating' })
+  clock.now += 900
+  assert.equal(watch.tick(), false)
+  clock.now += 101
+  assert.equal(watch.tick(), true)
+  assert.ok(state.llm.alerts[0].reasons.includes('stalled'))
+  assert.equal(state.llm.alerts[0].stall.longestMs, 1001)
+})
+
 test('a stalled call can alert again after the alert cooldown', () => {
   const { watch, state, clock } = setup(quiet({ stallMs: 1000, cooldownMs: 2000 }))
   request(watch)

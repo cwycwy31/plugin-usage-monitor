@@ -106,8 +106,9 @@ service is absent. Register one `llm/stream` listener that observes and passes t
 - Propagate aborts and errors unchanged. An attempted call counts in the rolling window from the
   moment it starts; usage reported before an error or abort still counts toward token totals.
   Completion is not required for call-based rules, and no call outcome counts as durable progress.
-- Track open requests for the stall rule. A request is stalled when it has no finish after
-  `llmWatch.stallMs`; a timer is cleared on finish, abort, or plugin unload.
+- Track open requests for the stall rule. A request is stalled when it has produced no chunk for
+  `llmWatch.stallMs`; the last-chunk timestamp is kept in memory per request and chunk activity
+  resets the timer. A timer is cleared on finish, abort, or plugin unload.
 - Never store prompt text, tool arguments, response text, or raw usage payloads. In-memory request
   fingerprints (if used for repeated-call diagnostics) must not be written to disk.
 
@@ -130,8 +131,8 @@ be grouped under a made-up session.
 All rules are per session. One alert may list several matched reasons. An attempted call enters
 the rolling window when it starts; reported usage from any attempt, including usage received
 before an error or abort, contributes to token totals. Rules are evaluated when a call starts,
-when it ends, and when a stall timer fires. An open call without a finish after `stallMs` is the
-stalled case.
+when it ends, and when a stall timer fires. An open call whose last chunk (or start, when no chunk
+has arrived yet) is `stallMs` old is the stalled case.
 
 Default thresholds live under a new `llmWatch` config block (editable in the profile patch):
 
@@ -140,7 +141,7 @@ Default thresholds live under a new `llmWatch` config block (editable in the pro
 | No-progress loop | at least `loopCalls` attempted calls and no durable task-progress event between the first call and now | 5 calls, 300000 ms |
 | Idle burn | at least `idleCalls` calls while the session has no running agent | 3 calls, 300000 ms |
 | Token burn | at least `tokenCalls` attempted calls and at least `tokenBudget` effective tokens (input + output; cacheRead excluded) | 8 calls, 300000 effective tokens, 300000 ms |
-| Stalled call | an open call has no finish after `stallMs` | 120000 ms |
+| Stalled call | an open call has produced no chunk for `stallMs` | 120000 ms |
 
 - The token-burn rule uses effective tokens (`inputTokens + outputTokens`), excluding cache reads.
   `usage.totalTokens` is retained as the provider-reported cache-inclusive total for display and
@@ -167,7 +168,7 @@ An LLM alert records at least:
 - an incrementing `id`, `createdAt`, `sessionId`, matching `reasons`, attempted/completed/
   failed-or-aborted call counts, token totals with whether usage is partial, provider/model list,
   `windowMs`, and the relevant thresholds;
-- for a stall, elapsed time and whether the call is still open;
+- for a stall, time since the last chunk and whether the call is still open;
 - no prompt, response, or messages content.
 
 Alerts are appended to the existing monitor state atomically with the existing persistence path,

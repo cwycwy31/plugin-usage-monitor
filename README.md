@@ -46,7 +46,7 @@ The watchdog observes DSH's `llm/stream` boundary, so it sees streaming model re
 - at least 5 model attempts happen without a task-progress event between them. Task progress means a user message, a tool call, or a tool result (goal/task progress counts too); step and request bookkeeping, assistant attempt/message outcomes, retries, and compaction events do not count;
 - at least 3 attempts happen while that session has no running agent;
 - at least 8 attempts in the window have at least 300000 effective tokens (input + output; cacheRead excluded);
-- an open model request has no finish after 120 seconds.
+- an open model request has received no new chunk for 120 seconds.
 
 Alerts are session-level. DSH does not put a plugin or bundle identity on a model call, so the monitor does not claim that a particular plugin caused an alert. `sessionStorage` keeps the model-call cursor per browser tab; `localStorage` plus Web Locks deduplicates desktop notifications across windows. A state reset gets a new feed id and the client re-baselines.
 
@@ -129,7 +129,7 @@ Put a `config` mapping on the `plugin-usage-monitor` row in the profile's `cordi
 - `llmWatch.loopCalls`: attempts in the window required for a no-progress alert (1–1000).
 - `llmWatch.idleCalls`: attempts in the window required for an idle-burn alert (1–1000).
 - `llmWatch.tokenCalls` / `llmWatch.tokenBudget`: attempts and effective tokens required for a token-burn alert (cacheRead excluded).
-- `llmWatch.stallMs`: an open model call without a finish after this long is stalled, default 120000 ms (1000–3600000).
+- `llmWatch.stallMs`: an open model call that has produced no chunk for this long is stalled, default 120000 ms (1000–3600000).
 - `llmWatch.cooldownMs`: minimum time between alerts for one session, default 600000 ms.
 - `retentionDays`: daily buckets and alerts older than this are pruned (1–365).
 - `toolOwners`: optional tool-name → bundle-package-name map; overrides inferred ownership.
@@ -154,6 +154,7 @@ Stats are stored locally at `$DSH_HOME/plugin-usage-monitor/<profile>.json`. The
 - The token leaderboard ranks sessions, not plugins, and its totals include provider-reported tokens (which may include cached prompt tokens) from retained session aggregates.
 - Token rules depend on provider-reported usage. When some calls omit usage, the effective-token rule is evaluated over the reported subtotal as a lower bound and the alert marks the data partial.
 - Provider-reported total tokens include cache reads, which can dominate a long-context session (for example, over 99% of the provider total). `token_burn` now uses effective tokens, so that cached context alone does not trigger it; the default `tokenBudget` is 300000 effective tokens. Totals shown in the window metric and leaderboard still include cache reads.
+- Stalled detection measures time since the last stream chunk, not total call duration. The monitor keeps the last-chunk timestamp for each open call in memory but does not persist a full chunk timeline, so slow generation that emits no chunks cannot be distinguished from network silence.
 - Auto-pause can block new calls through DSH but cannot cancel a model request already in flight. It is an opt-in heuristic, not a guarantee against every token source.
 - A thrown pause failure reaches every consumer of that model stream, not only the agent loop; other DSH stream consumers must propagate it like a provider failure.
 - The copied issue report contains only monitor metadata (session ids/titles, counts, tokens, reasons, purposes, thresholds, and candidate names), never prompt or response text. Copying does not pause calls, cancel an in-flight request, or change plugin config; candidate inference and plugin actions can be wrong, so verify before disabling anything.
