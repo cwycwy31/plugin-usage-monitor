@@ -19,3 +19,39 @@ test('clamps invalid numbers and ignores non-string owners', () => {
   assert.equal(c.alerts.errorRatePercent, 100)
   assert.deepEqual(c.toolOwners, { b: 'pkg' })
 })
+
+test('llmWatch has the agreed defaults', () => {
+  assert.deepEqual(normalizeConfig({}).llmWatch, {
+    enabled: true,
+    windowMs: 300000,
+    loopCalls: 5,
+    idleCalls: 3,
+    tokenCalls: 8,
+    tokenBudget: 300000,
+    stallMs: 120000,
+    cooldownMs: 600000,
+  })
+})
+
+test('llmWatch clamps numeric values and falls back on invalid types', () => {
+  const c = normalizeConfig({
+    llmWatch: {
+      enabled: 'yes',
+      windowMs: 1,
+      loopCalls: 'many',
+      idleCalls: 0,
+      tokenCalls: 0,
+      tokenBudget: -5,
+      stallMs: 1,
+      cooldownMs: 1,
+    },
+  })
+  assert.equal(c.llmWatch.enabled, true)
+  assert.equal(c.llmWatch.windowMs, 10000)
+  assert.equal(c.llmWatch.loopCalls, 5)
+  assert.equal(c.llmWatch.idleCalls, 1)
+  assert.equal(c.llmWatch.tokenCalls, 1)
+  assert.equal(c.llmWatch.tokenBudget, 1)
+  assert.equal(c.llmWatch.stallMs, 1000)
+  assert.equal(c.llmWatch.cooldownMs, 1000)
+})
