@@ -1,0 +1,72 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { extractToolNamesFromSource, mergeToolOwners, scanPackageTools } from '../lib/ownership.js'
+
+test('extractToolNamesFromSource matches register-adjacent names only', () => {
+  const source = [
+    '// ctx.tools.register({ name: "commented" })',
+    '/* tools.register({ name: "blocked" }) */',
+    'ctx.tools.register(defineTool({ name: "alpha", description: "x" }))',
+    'tools.register({ name: \'beta\' })',
+    'const label = "alpha"',
+    'tools.register({ ' + ' '.repeat(920) + 'name: "late" })',
+  ].join('\n')
+  const found = extractToolNamesFromSource(source, new Set(['alpha', 'beta', 'commented', 'blocked', 'late']))
+  assert.deepEqual(found.sort(), ['alpha', 'beta'])
+})
+
+test('scanPackageTools reads JS files and ignores non-source directories', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pum-scan-'))
+  try {
+    await mkdir(join(dir, 'src'), { recursive: true })
+    await mkdir(join(dir, 'node_modules', 'dep'), { recursive: true })
+    await mkdir(join(dir, 'test'), { recursive: true })
+    await mkdir(join(dir, 'tests'), { recursive: true })
+    await mkdir(join(dir, 'docs'), { recursive: true })
+    await mkdir(join(dir, '.git'), { recursive: true })
+    await writeFile(join(dir, 'src', 'index.js'), 'tools.register({ name: "alpha" })')
+    await writeFile(join(dir, 'node_modules', 'dep', 'x.js'), 'tools.register({ name: "beta" })')
+    await writeFile(join(dir, 'test', 'x.test.js'), 'tools.register({ name: "gamma" })')
+    await writeFile(join(dir, 'tests', 'y.js'), 'tools.register({ name: "delta" })')
+    await writeFile(join(dir, 'docs', 'guide.js'), 'tools.register({ name: "epsilon" })')
+    await writeFile(join(dir, '.git', 'hook.js'), 'tools.register({ name: "zeta" })')
+    const known = new Set(['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta'])
+    const result = await scanPackageTools(dir, known)
+    assert.deepEqual(result.tools, ['alpha'])
+    assert.equal(result.truncated, false)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('scanPackageTools reports truncation when a file or total byte limit is hit', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pum-scan-limit-'))
+  try {
+    await mkdir(join(dir, 'src'), { recursive: true })
+    const file = join(dir, 'src', 'big.js')
+    await writeFile(file, '/* ' + 'x'.repeat(200) + ' */ tools.register({ name: "beta" })')
+    const byFile = await scanPackageTools(dir, new Set(['beta']), { maxFileBytes: 20 })
+    assert.equal(byFile.truncated, true)
+    assert.deepEqual(byFile.tools, [])
+    const byTotal = await scanPackageTools(dir, new Set(['beta']), { maxTotalBytes: 20 })
+    assert.equal(byTotal.truncated, true)
+    assert.deepEqual(byTotal.tools, [])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('mergeToolOwners drops ambiguous names and applies overrides', () => {
+  const merged = mergeToolOwners(new Map([
+    ['bundle-a', ['alpha', 'shared']],
+    ['bundle-b', ['beta', 'shared']],
+  ]), { gamma: 'bundle-c' })
+  assert.deepEqual(merged.owners, { alpha: 'bundle-a', beta: 'bundle-b', gamma: 'bundle-c' })
+  assert.deepEqual(merged.ambiguous, ['shared'])
+  const overridden = mergeToolOwners([['bundle-a', ['shared']], ['bundle-b', ['shared']]], { shared: 'bundle-b' })
+  assert.equal(overridden.owners.shared, 'bundle-b')
+  assert.deepEqual(overridden.ambiguous, [])
+})

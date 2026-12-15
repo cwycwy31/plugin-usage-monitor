@@ -1,0 +1,178 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { normalizeConfig } from '../lib/config.js'
+import { createState, recordCall } from '../lib/state.js'
+import { buildPluginViews } from '../lib/views.js'
+
+const config = normalizeConfig({})
+
+function makeBundle(name, overrides = {}) {
+  return {
+    name,
+    version: '1.0.0',
+    installed: true,
+    availability: 'profile',
+    enabled: true,
+    official: false,
+    rows: [{ rowId: 'main', moduleName: name, entryId: `${name}#main` }],
+    meta: { title: name },
+    ...overrides,
+  }
+}
+
+function makePlugin(bundleName, overrides = {}) {
+  return { entryId: `${bundleName}#main`, moduleName: bundleName, enabled: true, fiberPhase: 'active', ...overrides }
+}
+
+function viewOf(result, name) {
+  return result.plugins.find(plugin => plugin.name === name)
+}
+
+test('a failed row makes the bundle failed and keeps the diagnostic', () => {
+  const bundle = makeBundle('@test/a')
+  const result = buildPluginViews({
+    bundles: [bundle],
+    plugins: [makePlugin('@test/a', { fiberPhase: 'failed', diagnostic: 'boom' })],
+    owners: { alpha: '@test/a' },
+    toolNames: ['alpha'],
+    state: createState(1),
+    config,
+    now: 1,
+  })
+  const view = viewOf(result, '@test/a')
+  assert.equal(view.status, 'failed')
+  assert.equal(view.verdict, 'failed')
+  assert.ok(view.diagnostics.includes('boom'))
+  assert.equal(view.rows[0].fiberPhase, 'failed')
+})
+
+test('disabled bundles are never counted as unused', () => {
+  const bundle = makeBundle('@test/a', { enabled: false })
+  const result = buildPluginViews({
+    bundles: [bundle],
+    plugins: [makePlugin('@test/a', { enabled: false, fiberPhase: null })],
+    owners: { alpha: '@test/a' },
+    toolNames: ['alpha'],
+    state: createState(1),
+    config,
+    now: 1,
+  })
+  const view = viewOf(result, '@test/a')
+  assert.equal(view.status, 'disabled')
+  assert.equal(view.verdict, 'disabled')
+  assert.equal(result.summary.unused, 0)
+})
+
+test('zero calls gives unused, one call gives used', () => {
+  const bundle = makeBundle('@test/a')
+  const state = createState(100)
+  const args = {
+    bundles: [bundle],
+    plugins: [makePlugin('@test/a')],
+    owners: { alpha: '@test/a' },
+    toolNames: ['alpha'],
+    state,
+    config,
+    now: 100,
+  }
+  assert.equal(buildPluginViews(args).plugins[0].verdict, 'unused')
+  recordCall(state, { tool: 'alpha', at: 101, durationMs: 4, error: false })
+  const used = buildPluginViews(args).plugins[0]
+  assert.equal(used.verdict, 'used')
+  assert.equal(used.calls, 1)
+  assert.equal(used.avgMs, 4)
+  assert.equal(used.tools[0].name, 'alpha')
+})
+
+test('a bundle with no attributed tools is unknown, not unused', () => {
+  const state = createState(100)
+  recordCall(state, { tool: 'alpha', at: 101, durationMs: 2, error: false })
+  const result = buildPluginViews({
+    bundles: [makeBundle('@test/a')],
+    plugins: [makePlugin('@test/a')],
+    owners: {},
+    toolNames: ['alpha'],
+    state,
+    config,
+    now: 101,
+  })
+  assert.equal(result.plugins[0].verdict, 'unknown')
+  assert.equal(result.summary.unused, 0)
+  assert.equal(result.unattributedTools[0].name, 'alpha')
+  assert.equal(result.unattributedTools[0].calls, 1)
+})
+
+test('attributed tools get usage or zeros, non-current tools are omitted', () => {
+  const state = createState(100)
+  recordCall(state, { tool: 'alpha', at: 101, durationMs: 6, error: true })
+  const result = buildPluginViews({
+    bundles: [makeBundle('@test/a')],
+    plugins: [makePlugin('@test/a')],
+    owners: { alpha: '@test/a', beta: '@test/a', gamma: 'missing-bundle' },
+    toolNames: ['alpha', 'beta', 'gamma'], // 'ghost' is not currently registered
+    state,
+    config,
+    now: 101,
+  })
+  const view = viewOf(result, '@test/a')
+  assert.deepEqual(view.tools.map(tool => tool.name), ['alpha', 'beta'])
+  assert.equal(view.tools[0].calls, 1)
+  assert.equal(view.tools[0].errors, 1)
+  assert.equal(view.tools[1].calls, 0)
+  assert.equal(view.tools[1].avgMs, 0)
+  assert.deepEqual(result.unattributedTools.map(tool => tool.name), ['gamma'])
+  assert.equal(result.summary.unused, 0)
+})
+
+test('recent health uses only the last 20 entries', () => {
+  const state = createState(1)
+  state.tools.alpha = {
+    calls: 25, errors: 5, totalMs: 25, maxMs: 1, lastUsedAt: 25, lastErrorAt: 5, days: {},
+    recent: Array.from({ length: 25 }, (_, i) => ({ at: i + 1, ok: i >= 5, ms: 1 })),
+  }
+  const result = buildPluginViews({
+    bundles: [makeBundle('@test/a')],
+    plugins: [makePlugin('@test/a')],
+    owners: { alpha: '@test/a' },
+    toolNames: ['alpha'],
+    state,
+    config,
+    now: 25,
+  })
+  const view = viewOf(result, '@test/a')
+  assert.equal(view.tools[0].recentCalls, 20)
+  assert.equal(view.tools[0].recentErrors, 0)
+  assert.equal(view.tools[0].highErrors, false)
+  assert.equal(view.suspicious, false)
+})
+
+test('high recent error rate and slow calls both flag a suspicious bundle', () => {
+  const state = createState(1000)
+  for (let i = 0; i < 20; i++) recordCall(state, { tool: 'alpha', at: 1000 + i, durationMs: 1, error: i < 8 })
+  const result = buildPluginViews({
+    bundles: [makeBundle('@test/a')],
+    plugins: [makePlugin('@test/a')],
+    owners: { alpha: '@test/a' },
+    toolNames: ['alpha'],
+    state,
+    config,
+    now: 1020,
+  })
+  assert.equal(result.plugins[0].tools[0].highErrors, true)
+  assert.equal(result.plugins[0].suspicious, true)
+  assert.equal(result.summary.suspicious, 1)
+
+  const slowState = createState(1000)
+  recordCall(slowState, { tool: 'alpha', at: 1000, durationMs: 10001, error: false })
+  const slow = buildPluginViews({
+    bundles: [makeBundle('@test/a')],
+    plugins: [makePlugin('@test/a')],
+    owners: { alpha: '@test/a' },
+    toolNames: ['alpha'],
+    state: slowState,
+    config,
+    now: 1000,
+  })
+  assert.equal(slow.plugins[0].tools[0].slow, true)
+  assert.equal(slow.summary.suspicious, 1)
+})
