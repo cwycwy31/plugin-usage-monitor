@@ -4,9 +4,17 @@ import { join } from 'node:path'
 import { normalizeConfig } from './lib/config.js'
 import { loadState, resolveStatePath, saveState } from './lib/state.js'
 import { Monitor, brakeDenialMessage } from './lib/monitor.js'
+import { LlmWatch, wrapLlmStream } from './lib/llm-watch.js'
 import { mergeToolOwners, scanPackageTools } from './lib/ownership.js'
 import { buildPluginViews } from './lib/views.js'
-import { createOverviewHandler, createResumeHandler, createToggleHandler } from './lib/http.js'
+import {
+  createOverviewHandler,
+  createResumeHandler,
+  createToggleHandler,
+  createLlmFeedHandler,
+  createLlmSettingsHandler,
+  createLlmResumeHandler,
+} from './lib/http.js'
 import { buildInventoryBundles, bundleScanPackageNames } from './lib/inventory.js'
 import { RefreshCoalescer } from './lib/refresh.js'
 
@@ -48,6 +56,8 @@ export async function apply(ctx, rawConfig = {}) {
   const loaded = await loadState(statePath, Date.now())
   const state = loaded.state
   const monitor = new Monitor({ config, state })
+  const llmWatch = new LlmWatch({ config, state })
+  let llmAvailable = false
   const profileDir = profileDirFromEnv(process.env)
   const warnings = []
   let saveErrorLogged = false
@@ -67,6 +77,23 @@ export async function apply(ctx, rawConfig = {}) {
   let inventory = emptyInventory()
   const durations = new Map()
   const blockedCalls = new Set()
+
+  const watchedLlm = {
+    isPaused: sessionId => llmWatch.isPaused(sessionId),
+    startRequest: input => {
+      const requestId = llmWatch.startRequest(input)
+      if (requestId !== null) queueSave()
+      return requestId
+    },
+    observeChunk: (requestId, chunk) => {
+      llmWatch.observeChunk(requestId, chunk)
+      if (chunk?.type === 'usage' || chunk?.type === 'finish') queueSave()
+    },
+    endRequest: (requestId, outcome = {}) => {
+      llmWatch.endRequest(requestId, outcome)
+      queueSave()
+    },
+  }
 
   function writeState() {
     if (!pendingSave) return saveChain
@@ -122,6 +149,7 @@ export async function apply(ctx, rawConfig = {}) {
       unattributedTools: inventory.unattributedTools,
       activeBrakes: brakes,
       alerts: state.alerts.slice(0, 50),
+      llm: llmWatch.overview({ sessionLabel, available: llmAvailable, enabled: config.llmWatch.enabled }),
       summary: inventory.summary,
       config: {
         autoBrake: { ...config.autoBrake },
@@ -310,10 +338,48 @@ export async function apply(ctx, rawConfig = {}) {
     if (outcome.brake !== undefined) scheduleRefresh()
   })
 
+  if (config.llmWatch.enabled) {
+    try {
+      for (const agent of ctx.get('agents')?.list?.() ?? []) {
+        if (typeof agent?.id === 'string') llmWatch.setSessionRunning(agent.id, true)
+      }
+    } catch {
+      // The agents service is optional; status events still maintain the state.
+    }
+    ctx.on('agent/created', payload => {
+      if (typeof payload?.agent?.id === 'string') llmWatch.setSessionRunning(payload.agent.id, true)
+    })
+    ctx.on('agent/status', payload => {
+      if (typeof payload?.agent?.id !== 'string') return
+      llmWatch.setSessionRunning(payload.agent.id, payload.status === 'running')
+    })
+    ctx.on('session/event', session => {
+      if (typeof session?.id === 'string') llmWatch.recordProgress(session.id)
+    })
+    if (typeof ctx.inject === 'function') {
+      ctx.inject(['llm'], sub => {
+        llmAvailable = true
+        sub.on('llm/stream', wrapLlmStream(watchedLlm))
+      })
+    } else {
+      try {
+        if (ctx.get('llm') !== undefined) {
+          llmAvailable = true
+          ctx.on('llm/stream', wrapLlmStream(watchedLlm))
+        }
+      } catch {
+        // Without the llm service the watchdog remains unavailable.
+      }
+    }
+  }
+
   ctx.on('plugin-manager/changed', scheduleRefresh)
   ctx.on('tools/change', scheduleRefresh)
   ctx.on('session/disposed', session => {
-    if (session?.id !== undefined) monitor.forgetSession(String(session.id))
+    if (session?.id !== undefined) {
+      monitor.forgetSession(String(session.id))
+      llmWatch.forgetSession(String(session.id))
+    }
   })
 
   const webServer = ctx.get('webServer')
@@ -339,12 +405,38 @@ export async function apply(ctx, rawConfig = {}) {
       auth: 'required',
       handler: createToggleHandler(toggleBundle),
     }), 'plugin-usage-monitor: toggle route')
+    ctx.effect(() => webServer.register({
+      kind: 'exact',
+      path: '/__plugin-usage/llm/feed',
+      auth: 'required',
+      handler: createLlmFeedHandler(query => llmWatch.feed({ ...query, sessionLabel })),
+    }), 'plugin-usage-monitor: llm feed route')
+    ctx.effect(() => webServer.register({
+      kind: 'exact',
+      path: '/__plugin-usage/llm/settings',
+      auth: 'required',
+      handler: createLlmSettingsHandler(async enabled => {
+        const value = llmWatch.setAutoPause(enabled)
+        queueSave()
+        return value
+      }),
+    }), 'plugin-usage-monitor: llm settings route')
+    ctx.effect(() => webServer.register({
+      kind: 'exact',
+      path: '/__plugin-usage/llm/resume',
+      auth: 'required',
+      handler: createLlmResumeHandler(async sessionId => {
+        const resumed = llmWatch.resumeSession(sessionId)
+        if (resumed) queueSave()
+        return resumed
+      }),
+    }), 'plugin-usage-monitor: llm resume route')
   }
 
   function pruneSignature() {
     let days = 0
     for (const stats of Object.values(state.tools)) days += Object.keys(stats.days ?? {}).length
-    return `${days}:${state.alerts.length}:${state.brakes.length}:${state.alerts[0]?.at ?? 0}`
+    return `${days}:${state.alerts.length}:${state.brakes.length}:${state.alerts[0]?.at ?? 0}:${state.llm.alerts.length}:${Object.keys(state.llm.sessions).length}:${state.llm.alerts[0]?.id ?? 0}`
   }
 
   ctx.effect(() => {
@@ -355,6 +447,15 @@ export async function apply(ctx, rawConfig = {}) {
     }, 60000)
     return () => clearInterval(timer)
   }, 'plugin-usage-monitor: prune timer')
+
+  if (config.llmWatch.enabled) {
+    ctx.effect(() => {
+      const timer = setInterval(() => {
+        if (llmWatch.tick()) queueSave()
+      }, 1000)
+      return () => clearInterval(timer)
+    }, 'plugin-usage-monitor: llm watchdog timer')
+  }
 
   void refreshInventory()
 }
