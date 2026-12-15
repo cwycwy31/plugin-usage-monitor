@@ -501,9 +501,6 @@ window.__ModuleLoader__.load({
 .pum-llm-alert-action { margin-left:auto; max-width:100%; white-space:normal; text-align:left; }
 .pum-llm-alert-detail { flex-basis:100%; display:flex; align-items:flex-start; gap:6px; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:1.45; }
 .pum-llm-alert-label { flex:none; color:var(--dsw-alias-label-primary); font-weight:500; }
-.pum-llm-candidates { display:flex; flex-direction:column; gap:6px; padding-top:4px; }
-.pum-llm-candidate-head { display:flex; flex-direction:column; gap:2px; }
-.pum-llm-candidates-title { margin:0; font-size:12px; font-weight:600; color:var(--dsw-alias-label-primary); }
 .pum-llm-candidate-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; }
 .pum-llm-candidate { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:5px 0; border-top:1px solid var(--dsw-alias-border-l1); }
 .pum-llm-candidate:first-child { border-top:0; }
@@ -1542,11 +1539,9 @@ window.__ModuleLoader__.load({
             content.push(h('div', { className: 'pum-muted', key: 'no-alerts' },
               sessions.length === 0 ? t('llmEmpty') : t('llmNoAlerts')))
           } else {
-            content.push(h('div', { className: 'pum-llm-candidates', key: 'candidates' },
-              h('div', { className: 'pum-llm-candidate-head' },
-                h('h4', { className: 'pum-llm-candidates-title' }, t('llmCandidatesTitle')),
-                h('span', { className: 'pum-muted' }, t('llmCandidatesHint')),
-              ),
+            content.push(h('details', { className: 'pum-rows', key: 'candidates' },
+              h('summary', null, `${t('llmCandidatesTitle')} (${candidates.length})`),
+              h('div', { className: 'pum-muted' }, t('llmCandidatesHint')),
               candidates.length === 0
                 ? h('div', { className: 'pum-muted' }, t('llmCandidatesEmpty'))
                 : h('ul', { className: 'pum-llm-candidate-list' }, candidates.map(candidate => {
@@ -1604,11 +1599,6 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'pum-llm-alert-session' }, alert.sessionLabel ?? alert.sessionId ?? '—'),
                 h('span', { className: 'pum-llm-alert-reason' }, llmReasonsText(alert.reasons, t)),
                 h('span', { className: 'pum-llm-alert-meta' }, `${alert.attempts ?? 0} ${t('llmCallsWord')} · ${alert.totalTokens ?? 0} ${t('llmTokensWord')}${alert.partialUsage ? ` · ${t('llmUsagePartial')}` : ''}`),
-                h('button', {
-                  type: 'button',
-                  className: 'pum-btn pum-llm-alert-action',
-                  onClick: () => { void copyAlertIssue(alert) },
-                }, llmCopiedId === alert.id ? t('llmCopiedShort') : t('llmCopyIssueAction')),
                 h('div', { className: 'pum-llm-alert-detail' },
                   h('span', { className: 'pum-llm-alert-label' }, t('llmCauseLabel')),
                   h('span', null, llmAlertCause(alert, t)),
@@ -1621,6 +1611,11 @@ window.__ModuleLoader__.load({
                   h('span', { className: 'pum-llm-alert-label' }, t('llmFixLabel')),
                   h('span', null, llmAlertFix(alert, t)),
                 ),
+                h('button', {
+                  type: 'button',
+                  className: 'pum-btn pum-llm-alert-action',
+                  onClick: () => { void copyAlertIssue(alert) },
+                }, llmCopiedId === alert.id ? t('llmCopiedShort') : t('llmCopyIssueAction')),
               )
             })))
           }
