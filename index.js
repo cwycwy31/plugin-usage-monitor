@@ -7,6 +7,8 @@ import { Monitor, brakeDenialMessage } from './lib/monitor.js'
 import { mergeToolOwners, scanPackageTools } from './lib/ownership.js'
 import { buildPluginViews } from './lib/views.js'
 import { createOverviewHandler, createResumeHandler } from './lib/http.js'
+import { buildInventoryBundles } from './lib/inventory.js'
+import { RefreshCoalescer } from './lib/refresh.js'
 
 export const name = 'plugin-usage-monitor'
 export const inject = ['tools']
@@ -25,14 +27,6 @@ function profileDirFromEnv(env) {
     ? env.DSH_PROFILE
     : 'desktop'
   return join(home, 'profiles', profile)
-}
-
-function packageNameOf(specifier) {
-  if (typeof specifier !== 'string' || specifier.length === 0) return undefined
-  if (specifier.startsWith('.') || specifier.startsWith('/') || specifier.includes(':')) return undefined
-  const parts = specifier.split('/')
-  if (parts[0].startsWith('@')) return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : undefined
-  return parts[0] || undefined
 }
 
 function packageDirectory(profileDir, packageName) {
@@ -68,7 +62,6 @@ export async function apply(ctx, rawConfig = {}) {
   let pendingSave = false
   let saveChain = Promise.resolve()
   let refreshTimer = null
-  let refreshPromise = null
   let inventoryReady = false
   let inventory = emptyInventory()
   const durations = new Map()
@@ -115,7 +108,7 @@ export async function apply(ctx, rawConfig = {}) {
   }
 
   async function buildOverview() {
-    if (refreshPromise !== null) await refreshPromise
+    if (inventoryRefresher.current !== null) await inventoryRefresher.current
     else if (!inventoryReady) await refreshInventory()
     const brakes = monitor.listBrakes().map(brake => ({
       ...brake,
@@ -159,44 +152,12 @@ export async function apply(ctx, rawConfig = {}) {
     const installedProfileBundles = boundedBundles.filter(bundle =>
       bundle.installed === true && bundle.availability === 'profile',
     )
-    const claimed = new Set()
-    for (const bundle of boundedBundles) {
-      for (const row of bundle.rows ?? []) {
-        if (typeof row.entryId === 'string') claimed.add(row.entryId)
-      }
-    }
-
-    const shownNames = new Set(installedProfileBundles.map(bundle => bundle.name))
-    const pseudoBundles = new Map()
-    for (const plugin of livePlugins) {
-      if (plugin?.enabled !== true || plugin.fiberPhase !== 'active') continue
-      if (typeof plugin.entryId === 'string' && claimed.has(plugin.entryId)) continue
-      const packageName = packageNameOf(plugin.moduleName)
-      if (packageName === undefined || shownNames.has(packageName)) continue
-      if (packageDirectory(profileDir, packageName) === undefined) continue
-      let pseudo = pseudoBundles.get(packageName)
-      if (pseudo === undefined) {
-        pseudo = {
-          name: packageName,
-          version: null,
-          installed: true,
-          availability: 'profile',
-          enabled: true,
-          official: false,
-          rows: [],
-          meta: {},
-          description: '',
-        }
-        pseudoBundles.set(packageName, pseudo)
-      }
-      pseudo.rows.push({
-        rowId: typeof plugin.entryId === 'string' ? plugin.entryId : packageName,
-        moduleName: plugin.moduleName,
-        entryId: plugin.entryId,
-      })
-    }
-
-    const bundles = [...installedProfileBundles, ...pseudoBundles.values()]
+    const bundles = buildInventoryBundles({
+      allBundles: boundedBundles,
+      shownBundles: installedProfileBundles,
+      plugins: livePlugins,
+      hasPackage: packageName => packageDirectory(profileDir, packageName) !== undefined,
+    })
     const scanned = []
     await Promise.all(bundles.map(async bundle => {
       const directory = packageDirectory(profileDir, bundle.name)
@@ -225,20 +186,19 @@ export async function apply(ctx, rawConfig = {}) {
     }
   }
 
+  const inventoryRefresher = new RefreshCoalescer(async () => {
+    try {
+      await rebuildInventory()
+    } catch (error) {
+      addWarning(`Plugin inventory refresh failed (${error?.message ?? error}).`)
+      console.warn('[plugin-usage-monitor] inventory refresh failed:', error)
+    } finally {
+      inventoryReady = true
+    }
+  })
+
   function refreshInventory() {
-    if (refreshPromise !== null) return refreshPromise
-    refreshPromise = (async () => {
-      try {
-        await rebuildInventory()
-      } catch (error) {
-        addWarning(`Plugin inventory refresh failed (${error?.message ?? error}).`)
-        console.warn('[plugin-usage-monitor] inventory refresh failed:', error)
-      } finally {
-        inventoryReady = true
-        refreshPromise = null
-      }
-    })()
-    return refreshPromise
+    return inventoryRefresher.trigger()
   }
 
   function scheduleRefresh() {

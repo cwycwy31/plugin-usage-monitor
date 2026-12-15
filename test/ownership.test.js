@@ -18,6 +18,20 @@ test('extractToolNamesFromSource matches register-adjacent names only', () => {
   assert.deepEqual(found.sort(), ['alpha', 'beta'])
 })
 
+test('defineTool definitions registered through helpers are extracted', () => {
+  const source = [
+    'const send = defineTool({ name: "agent_teams_send", description: "send" })',
+    'function registerTeamTool(def) { return ctx.tools.register(def) }',
+    'registerTeamTool(send)',
+  ].join('\n')
+  assert.deepEqual(extractToolNamesFromSource(source, new Set(['agent_teams_send'])), ['agent_teams_send'])
+})
+
+test('a name near a non-tool register is not attributed', () => {
+  const source = 'pluginRegistry.register({ id: 1, meta: { name: "alpha" } })'
+  assert.deepEqual(extractToolNamesFromSource(source, new Set(['alpha'])), [])
+})
+
 test('scanPackageTools reads JS files and ignores non-source directories', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'pum-scan-'))
   try {
@@ -27,13 +41,16 @@ test('scanPackageTools reads JS files and ignores non-source directories', async
     await mkdir(join(dir, 'tests'), { recursive: true })
     await mkdir(join(dir, 'docs'), { recursive: true })
     await mkdir(join(dir, '.git'), { recursive: true })
+    await mkdir(join(dir, '__tests__'), { recursive: true })
     await writeFile(join(dir, 'src', 'index.js'), 'tools.register({ name: "alpha" })')
+    await writeFile(join(dir, 'src', 'helper.test.js'), 'defineTool({ name: "eta" })')
     await writeFile(join(dir, 'node_modules', 'dep', 'x.js'), 'tools.register({ name: "beta" })')
     await writeFile(join(dir, 'test', 'x.test.js'), 'tools.register({ name: "gamma" })')
     await writeFile(join(dir, 'tests', 'y.js'), 'tools.register({ name: "delta" })')
     await writeFile(join(dir, 'docs', 'guide.js'), 'tools.register({ name: "epsilon" })')
     await writeFile(join(dir, '.git', 'hook.js'), 'tools.register({ name: "zeta" })')
-    const known = new Set(['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta'])
+    await writeFile(join(dir, '__tests__', 'x.js'), 'tools.register({ name: "theta" })')
+    const known = new Set(['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta'])
     const result = await scanPackageTools(dir, known)
     assert.deepEqual(result.tools, ['alpha'])
     assert.equal(result.truncated, false)

@@ -61,3 +61,43 @@ test('state path uses DSH_PROFILE and falls back to the profile directory name',
     join(home, 'plugin-usage-monitor', 'desktop.json'),
   )
 })
+
+test('repairs wrong-typed state fields and reports a warning', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pum-'))
+  const file = join(dir, 'state.json')
+  await writeFile(file, JSON.stringify({ startedAt: 'yesterday', tools: [], alerts: 'nope', brakes: {} }))
+  const loaded = await loadState(file, 5000)
+  assert.equal(loaded.state.startedAt, 5000)
+  assert.deepEqual(loaded.state.tools, {})
+  assert.deepEqual(loaded.state.alerts, [])
+  assert.deepEqual(loaded.state.brakes, [])
+  assert.match(loaded.warning, /state/i)
+  await rm(dir, { recursive: true, force: true })
+})
+
+test('an empty object state gets a warning instead of silently starting over', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pum-'))
+  const file = join(dir, 'state.json')
+  await writeFile(file, '{}')
+  const loaded = await loadState(file, 5000)
+  assert.match(loaded.warning, /state/i)
+  assert.equal(loaded.state.startedAt, 5000)
+  await rm(dir, { recursive: true, force: true })
+})
+
+test('a wrong-typed tool field is repaired and reported', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pum-'))
+  const file = join(dir, 'state.json')
+  await writeFile(file, JSON.stringify({
+    version: 1,
+    startedAt: 1000,
+    tools: { x: { calls: 'many', errors: 0, totalMs: 0, maxMs: 0, days: {}, recent: [] } },
+    alerts: [],
+    brakes: [],
+  }))
+  const loaded = await loadState(file, 5000)
+  assert.equal(loaded.state.startedAt, 1000)
+  assert.equal(loaded.state.tools.x.calls, 0)
+  assert.match(loaded.warning, /state/i)
+  await rm(dir, { recursive: true, force: true })
+})
