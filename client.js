@@ -427,6 +427,26 @@ window.__ModuleLoader__.load({
 .pum-overlay-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
 .pum-overlay-title { font-weight:600; }
 .pum-overlay-body { color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.pum-llm-section { gap:10px; }
+.pum-llm-controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.pum-llm-hint { margin-top:-4px; }
+.pum-switch { display:inline-flex; align-items:center; gap:8px; background:none; border:0; color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; line-height:1.5; padding:0; cursor:pointer; }
+.pum-switch:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; border-radius:4px; }
+.pum-switch:disabled { opacity:.55; cursor:default; }
+.pum-switch-track { position:relative; width:28px; height:16px; border:1px solid var(--dsw-alias-border-l2); border-radius:999px; background:var(--dsw-alias-bg-layer-2); flex:none; transition:background 160ms ease-in-out, border-color 160ms ease-in-out; }
+.pum-switch.is-on .pum-switch-track { border-color:var(--dsw-alias-brand-primary); background:var(--dsw-alias-bg-layer-1); }
+.pum-switch-thumb { position:absolute; top:1px; left:1px; width:12px; height:12px; border-radius:50%; background:var(--dsw-alias-label-secondary); transition:transform 160ms ease-in-out, background 160ms ease-in-out; }
+.pum-switch.is-on .pum-switch-thumb { transform:translateX(12px); background:var(--dsw-alias-brand-primary); }
+.pum-llm-alerts { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; max-height:220px; overflow:auto; }
+.pum-llm-alert { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px; padding:6px 0; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px; }
+.pum-llm-alert:first-child { border-top:0; }
+.pum-llm-alert-time { color:var(--dsw-alias-label-secondary); }
+.pum-llm-alert-reason { color:var(--dsw-alias-state-error-primary); }
+.pum-llm-alert-meta { color:var(--dsw-alias-label-secondary); }
+.pum-llm-alert-session { font-weight:500; overflow-wrap:anywhere; }
+.pum-llm-pauses { display:flex; flex-direction:column; gap:6px; }
+.pum-llm-pause { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:6px 0; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px; }
+.pum-llm-pause:first-child { border-top:0; }
 @keyframes pum-overlay-in { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:translateY(0); } }
 `
 
@@ -812,6 +832,9 @@ window.__ModuleLoader__.load({
         const [toggling, setToggling] = useState(() => new Set())
         const [actionFeedback, setActionFeedback] = useState(null)
         const [showUnattributed, setShowUnattributed] = useState(false)
+        const [notificationPermission, setNotificationPermission] = useState(() => readNotificationPermission())
+        const [llmSettingsBusy, setLlmSettingsBusy] = useState(false)
+        const [llmResuming, setLlmResuming] = useState(() => new Set())
         const overview = useOverview(ctx, attempt)
         const data = overview.data
         const plugins = Array.isArray(data?.plugins) ? data.plugins : []
@@ -1115,6 +1138,210 @@ window.__ModuleLoader__.load({
           )
         }
 
+        function renderLlmSection() {
+          const llm = data?.llm
+          if (llm === undefined) return null
+          const llmAlerts = Array.isArray(llm.alerts) ? llm.alerts : []
+          const sessions = Array.isArray(llm.sessions) ? llm.sessions : []
+          const pauses = Array.isArray(llm.pauses) ? llm.pauses : []
+          const autoPause = llm.preferences?.autoPause === true
+          const windowStats = llm.window ?? { calls: 0, tokens: 0 }
+          const unavailable = llm.available !== true || llm.enabled !== true
+          const notifyLabel = notificationPermission === 'granted'
+            ? t('llmNotifyTest')
+            : notificationPermission === 'denied'
+              ? t('llmNotifyDenied')
+              : notificationPermission === 'unsupported'
+                ? t('llmNotifyUnsupported')
+                : t('llmNotifyEnable')
+          const notifyDisabled = notificationPermission === 'denied' || notificationPermission === 'unsupported'
+
+          async function postMonitorJson(path, body) {
+            const controller = new AbortController()
+            let timedOut = false
+            const timer = setTimeout(() => {
+              timedOut = true
+              controller.abort()
+            }, 15000)
+            try {
+              const response = await fetch(new URL(path, document.baseURI).toString(), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(body),
+                signal: controller.signal,
+              })
+              let parsed = null
+              try {
+                parsed = await response.json()
+              } catch {
+                // The status code is enough when the body is not JSON.
+              }
+              if (!response.ok) {
+                if (response.status === 401 || response.status === 403) throw new Error(t('llmAuthDenied'))
+                const detail = typeof parsed?.error === 'string' ? ` · ${parsed.error}` : ''
+                throw new Error(`HTTP ${response.status}${detail}`)
+              }
+              return parsed
+            } catch (error) {
+              if (error?.name === 'AbortError' && timedOut) throw new Error(t('llmRequestTimeout'))
+              throw error
+            } finally {
+              clearTimeout(timer)
+            }
+          }
+
+          async function enableDesktopNotifications() {
+            if (readNotificationPermission() === 'unsupported') {
+              setActionFeedback({ tone: 'error', message: t('llmNotifyUnsupported') })
+              return
+            }
+            let permission = window.Notification.permission
+            if (permission === 'default') {
+              try {
+                permission = await window.Notification.requestPermission()
+              } catch {
+                permission = 'denied'
+              }
+            }
+            const normalized = permission === 'granted' || permission === 'denied' ? permission : 'default'
+            setNotificationPermission(normalized)
+            if (normalized === 'denied') {
+              setActionFeedback({ tone: 'warn', message: t('llmNotifyDenied') })
+              return
+            }
+            if (normalized !== 'granted') return
+            setActionFeedback(null)
+            if (!showDesktopNotification(t('llmNotifyTestTitle'), t('llmNotifyTestBody'))) {
+              const current = readNotificationPermission()
+              setNotificationPermission(current)
+              setActionFeedback({
+                tone: 'error',
+                message: current === 'denied' ? t('llmNotifyDenied') : t('llmNotifyUnsupported'),
+              })
+            }
+          }
+
+          async function toggleAutoPause(nextEnabled) {
+            setLlmSettingsBusy(true)
+            setActionFeedback(null)
+            try {
+              await postMonitorJson('__plugin-usage/llm/settings', { autoPause: nextEnabled })
+              refresh()
+            } catch (error) {
+              setActionFeedback({ tone: 'error', message: `${t('llmAutoPauseFailed')}: ${error?.message || String(error)}` })
+            } finally {
+              setLlmSettingsBusy(false)
+            }
+          }
+
+          async function resumePaused(sessionId) {
+            setLlmResuming(previous => {
+              const next = new Set(previous)
+              next.add(sessionId)
+              return next
+            })
+            setActionFeedback(null)
+            try {
+              await postMonitorJson('__plugin-usage/llm/resume', { sessionId })
+              refresh()
+            } catch (error) {
+              setActionFeedback({ tone: 'error', message: `${t('llmResumeFailed')}: ${error?.message || String(error)}` })
+            } finally {
+              setLlmResuming(previous => {
+                const next = new Set(previous)
+                next.delete(sessionId)
+                return next
+              })
+            }
+          }
+
+          const header = h('div', { className: 'pum-section-head' },
+            h('h3', { className: 'pum-section-title' }, t('llmTitle')),
+            h('span', { className: 'pum-section-hint' }, t('llmHint')),
+          )
+          if (unavailable) {
+            return h('section', { className: 'pum-section pum-llm-section' },
+              header,
+              h('div', { className: 'pum-muted' }, llm.enabled === false ? t('llmDisabled') : t('llmUnavailable')),
+            )
+          }
+
+          const content = [
+            h('div', { className: 'pum-llm-controls', key: 'controls' },
+              h('button', {
+                type: 'button',
+                className: 'pum-btn',
+                disabled: notifyDisabled,
+                onClick: () => { void enableDesktopNotifications() },
+              }, notifyLabel),
+              h('button', {
+                type: 'button',
+                role: 'switch',
+                'aria-checked': autoPause,
+                className: `pum-switch${autoPause ? ' is-on' : ''}`,
+                disabled: llmSettingsBusy,
+                onClick: () => { void toggleAutoPause(!autoPause) },
+              },
+                h('span', { className: 'pum-switch-track' }, h('span', { className: 'pum-switch-thumb' })),
+                h('span', null, t('llmAutoPause')),
+              ),
+            ),
+            h('div', { className: 'pum-muted pum-llm-hint', key: 'notify-hint' }, t('llmNotifyHint')),
+            h('div', { className: 'pum-muted pum-llm-hint', key: 'autopause-hint' }, t('llmAutoPauseHint')),
+            h('div', { className: 'pum-metrics', key: 'metrics' },
+              metric(t('llmWindowCalls'), String(windowStats.calls ?? 0), false),
+              metric(t('llmWindowTokens'), String(windowStats.tokens ?? 0), false),
+              metric(t('llmAlerts'), String(llmAlerts.length), llmAlerts.length > 0),
+              metric(t('llmPausedCount'), String(pauses.length), pauses.length > 0),
+            ),
+          ]
+          if (pauses.length > 0) {
+            content.push(h('div', { className: 'pum-llm-pauses', key: 'pauses' }, pauses.map((pause, index) => h('div', {
+              className: 'pum-llm-pause',
+              key: `${pause.sessionId}-${index}`,
+            },
+              h('span', null, `${pause.sessionLabel ?? pause.sessionId} · ${llmReasonsText(pause.reasons, t)}`),
+              h('button', {
+                type: 'button',
+                className: 'pum-btn',
+                disabled: llmResuming.has(pause.sessionId),
+                'aria-busy': llmResuming.has(pause.sessionId),
+                onClick: () => { void resumePaused(pause.sessionId) },
+              }, llmResuming.has(pause.sessionId) ? t('llmResuming') : t('llmResume')),
+            ))))
+          }
+          if (llmAlerts.length === 0) {
+            content.push(h('div', { className: 'pum-muted', key: 'no-alerts' },
+              sessions.length === 0 ? t('llmEmpty') : t('llmNoAlerts')))
+          } else {
+            content.push(h('ul', { className: 'pum-llm-alerts', key: 'alerts' }, llmAlerts.map(alert => h('li', {
+              className: 'pum-llm-alert',
+              key: alert.id,
+            },
+              h('span', { className: 'pum-llm-alert-time' }, formatTime(alert.createdAt, locale)),
+              h('span', { className: 'pum-llm-alert-session' }, alert.sessionLabel ?? alert.sessionId ?? '—'),
+              h('span', { className: 'pum-llm-alert-reason' }, llmReasonsText(alert.reasons, t)),
+              h('span', { className: 'pum-llm-alert-meta' }, `${alert.attempts ?? 0} ${t('llmCallsWord')} · ${alert.totalTokens ?? 0} ${t('llmTokensWord')}${alert.partialUsage ? ` · ${t('llmUsagePartial')}` : ''}`),
+            ))))
+          }
+          if (sessions.length > 0) {
+            content.push(h('details', { className: 'pum-rows', key: 'sessions' },
+              h('summary', null, `${t('llmSessions')} (${sessions.length})`),
+              h('ul', null, sessions.map(session => h('li', {
+                className: 'pum-row',
+                key: session.sessionId,
+              },
+                h('span', { className: 'pum-row-name' }, session.sessionLabel ?? session.sessionId),
+                h('span', null, `${session.attempts ?? 0} ${t('llmCallsWord')} · ${session.totalTokens ?? 0} ${t('llmTokensWord')}`),
+                h('span', null, `· ${session.paused ? t('llmPaused') : session.running ? t('llmRunning') : t('llmIdle')}`),
+              ))),
+            ))
+          }
+          content.push(h('div', { className: 'pum-muted pum-llm-hint', key: 'thresholds' }, t('llmThresholdHint')))
+          return h('section', { className: 'pum-section pum-llm-section' }, header, ...content)
+        }
+
         const header = h('div', { className: 'pum-toolbar' },
           h('div', { className: 'pum-heading' },
             h('h2', { className: 'pum-title' }, t('title')),
@@ -1195,6 +1422,7 @@ window.__ModuleLoader__.load({
               }, inner)
               : h('div', { className: `pum-stat${stat.tone}`, key: stat.key }, inner)
           })),
+          renderLlmSection(),
           plugins.length > 0 ? h('div', { className: 'pum-filters', role: 'group', 'aria-label': t('filtersLabel') }, filters.map(([value, label]) => h('button', {
             type: 'button',
             key: value,
