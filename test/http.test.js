@@ -1,10 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createOverviewHandler, createResumeHandler, createToggleHandler } from '../lib/http.js'
+import {
+  createOverviewHandler,
+  createResumeHandler,
+  createToggleHandler,
+  createLlmFeedHandler,
+  createLlmSettingsHandler,
+  createLlmResumeHandler,
+} from '../lib/http.js'
 
-function mockRequest(method, body) {
+function mockRequest(method, body, url = '/') {
   return {
     method,
+    url,
     async *[Symbol.asyncIterator]() {
       if (body !== undefined) yield Buffer.from(typeof body === 'string' ? body : JSON.stringify(body))
     },
@@ -127,4 +135,108 @@ test('toggle turns a plugin manager failure into a JSON 500 without a stack', as
   assert.equal(res.json.error, 'toggle_failed')
   assert.equal(res.body.includes('smoke stack'), false)
   assert.equal(res.ended, true)
+})
+
+test('llm feed parses after and feedId and rejects invalid queries', async () => {
+  const calls = []
+  const handler = createLlmFeedHandler(async input => {
+    calls.push(input)
+    return { feedId: 'f', latestAlertId: 2, newCount: input.after === 1 ? 1 : 0, truncated: false, alerts: [] }
+  })
+  const baseline = mockResponse()
+  await handler(mockRequest('GET', undefined, '/__plugin-usage/llm/feed'), baseline)
+  assert.equal(baseline.statusCode, 200)
+  assert.equal(baseline.json.feedId, 'f')
+  assert.deepEqual(calls[0], { after: undefined, feedId: undefined })
+
+  const resumed = mockResponse()
+  await handler(mockRequest('GET', undefined, '/__plugin-usage/llm/feed?after=1&feedId=f'), resumed)
+  assert.equal(resumed.statusCode, 200)
+  assert.deepEqual(calls[1], { after: 1, feedId: 'f' })
+
+  for (const url of ['/__plugin-usage/llm/feed?after=-1', '/__plugin-usage/llm/feed?after=x', '/__plugin-usage/llm/feed?after=1.5']) {
+    const bad = mockResponse()
+    await handler(mockRequest('GET', undefined, url), bad)
+    assert.equal(bad.statusCode, 400)
+    assert.equal(bad.json.ok, false)
+  }
+  assert.equal(calls.length, 2)
+
+  const method = mockResponse()
+  await handler(mockRequest('POST', {}), method)
+  assert.equal(method.statusCode, 405)
+})
+
+test('llm feed turns feeder failures into a JSON 500 without a stack', async () => {
+  const handler = createLlmFeedHandler(async () => { throw new Error('feed stack') })
+  const res = mockResponse()
+  await handler(mockRequest('GET', undefined, '/__plugin-usage/llm/feed'), res)
+  assert.equal(res.statusCode, 500)
+  assert.deepEqual(res.json, { ok: false, error: 'feed_failed' })
+  assert.equal(res.body.includes('feed stack'), false)
+})
+
+test('llm settings validates and forwards the auto-pause switch', async () => {
+  let seen
+  const handler = createLlmSettingsHandler(async enabled => {
+    seen = enabled
+    return enabled
+  })
+  for (const [method, body, status] of [
+    ['GET', undefined, 405],
+    ['POST', '{ broken', 400],
+    ['POST', { autoPause: 'yes' }, 400],
+    ['POST', {}, 400],
+  ]) {
+    const res = mockResponse()
+    await handler(mockRequest(method, body), res)
+    assert.equal(res.statusCode, status)
+  }
+  const ok = mockResponse()
+  await handler(mockRequest('POST', { autoPause: true }), ok)
+  assert.equal(ok.statusCode, 200)
+  assert.deepEqual(ok.json, { ok: true, autoPause: true })
+  assert.equal(seen, true)
+})
+
+test('llm settings reports a failure without a stack', async () => {
+  const handler = createLlmSettingsHandler(async () => { throw new Error('settings stack') })
+  const res = mockResponse()
+  await handler(mockRequest('POST', { autoPause: false }), res)
+  assert.equal(res.statusCode, 500)
+  assert.deepEqual(res.json, { ok: false, error: 'settings_failed' })
+  assert.equal(res.body.includes('settings stack'), false)
+})
+
+test('llm resume validates input, returns 404 for a missing pause, and 200 when resumed', async () => {
+  for (const [method, body, status] of [
+    ['GET', undefined, 405],
+    ['POST', '{ broken', 400],
+    ['POST', {}, 400],
+    ['POST', { sessionId: '' }, 400],
+  ]) {
+    const res = mockResponse()
+    await createLlmResumeHandler(async () => true)(mockRequest(method, body), res)
+    assert.equal(res.statusCode, status)
+  }
+  const missing = mockResponse()
+  await createLlmResumeHandler(async () => false)(mockRequest('POST', { sessionId: 's1' }), missing)
+  assert.equal(missing.statusCode, 404)
+  assert.deepEqual(missing.json, { ok: false, error: 'llm_pause_not_found' })
+
+  let seen
+  const ok = mockResponse()
+  await createLlmResumeHandler(async sessionId => { seen = sessionId; return true })(mockRequest('POST', { sessionId: 's1' }), ok)
+  assert.equal(ok.statusCode, 200)
+  assert.deepEqual(ok.json, { ok: true })
+  assert.equal(seen, 's1')
+})
+
+test('llm resume reports a failure without a stack', async () => {
+  const handler = createLlmResumeHandler(async () => { throw new Error('resume stack') })
+  const res = mockResponse()
+  await handler(mockRequest('POST', { sessionId: 's1' }), res)
+  assert.equal(res.statusCode, 500)
+  assert.deepEqual(res.json, { ok: false, error: 'llm_resume_failed' })
+  assert.equal(res.body.includes('resume stack'), false)
 })
