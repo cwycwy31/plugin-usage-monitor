@@ -9,6 +9,7 @@ Install this bundle in the current profile, reload the page, then open **Plugins
 - a summary of enabled/installed bundles, unused candidates, suspicious bundles, bundles with no observable tools, bundles whose tool ownership could not be resolved, and paused tools;
 - one card per profile-installed bundle with its status, recent use, calls, errors, error rate, latency, and attributed tools;
 - an **What is wrong** block on flagged cards that names the exact cause: version requirement vs current DSH, the failed plugin row and its error, or the affected tool with its error rate / slow-call threshold;
+- a **Copy issue for AI to fix** button on cards with an **What is wrong** block that copies the plugin name/version, status, issue details, diagnostics, tool health, and the suggested next step;
 - **Expand** / **Collapse** controls for tool lists (lists over six tools start collapsed), and an **Enable** / **Disable** button plus an **Open plugin page** button on every card, plus a short next-step hint for unused, failed, incompatible, and suspicious bundles;
 - a collapsible list of tools that could not be attributed to a profile bundle;
 - tools currently paused by the monitor, with a **Resume** control;
@@ -21,6 +22,8 @@ The monitor only shows the profile it is running in. It does not read other prof
 ## Managing plugins
 
 The **Enable** / **Disable** button on a card calls DSH's plugin manager for that bundle; it is a real change, not a monitor-only toggle. The route is authorized like the overview, and the Host only accepts bundle names present in the current inventory. After a change the tab refreshes itself; a change that needs a DSH restart or a plugin-manager failure is reported in a banner at the top of the tab. The **Open plugin page** button switches to the Installed tab for the same bundle.
+
+Cards with a **What is wrong** block also show **Copy issue for AI to fix**. The copied report is built from the same monitoring metadata: plugin name and version, enabled/status/verdict, the localized issue details, diagnostics, plugin rows, tool health counters, and the suggested next step. It does not read or copy prompt, response, or tool-argument/result text, and copying does not disable the plugin or change configuration. A failed copy is reported in the tab banner.
 
 ## Plugin usage leaderboard
 

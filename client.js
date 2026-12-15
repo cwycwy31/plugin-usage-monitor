@@ -157,6 +157,7 @@ window.__ModuleLoader__.load({
         llmCopyHint: '点「一键复制问题交给ai去解决」会复制告警、原因、来源和候选插件，可直接粘贴给 AI；不会暂停会话或修改配置。',
         llmCopyFailed: '复制失败',
         llmCopiedShort: '已复制',
+        pluginCopyIssueAction: '一键复制问题交给ai去解决',
         llmCauseLabel: '原因',
         llmOriginLabel: '来源',
         llmFixLabel: '解决',
@@ -351,6 +352,7 @@ window.__ModuleLoader__.load({
         llmCopyHint: 'Copy issue for AI to fix copies the alert, cause, origin, and candidate plugins. Paste it to an AI; it does not pause the session or change config.',
         llmCopyFailed: 'Could not copy',
         llmCopiedShort: 'Copied',
+        pluginCopyIssueAction: 'Copy issue for AI to fix',
         llmCauseLabel: 'Cause',
         llmOriginLabel: 'Origin',
         llmFixLabel: 'Fix',
@@ -1106,6 +1108,7 @@ window.__ModuleLoader__.load({
         const [llmSettingsBusy, setLlmSettingsBusy] = useState(false)
         const [llmResuming, setLlmResuming] = useState(() => new Set())
         const [llmCopiedId, setLlmCopiedId] = useState(null)
+        const [pluginCopiedName, setPluginCopiedName] = useState(null)
         const [llmConfirmDisable, setLlmConfirmDisable] = useState(null)
         const overview = useOverview(ctx, attempt)
         const data = overview.data
@@ -1325,6 +1328,74 @@ window.__ModuleLoader__.load({
           }
         }
 
+        function pluginIssueReport(plugin) {
+          const chinese = String(locale ?? '').toLowerCase().startsWith('zh')
+          const title = plugin.title || plugin.name
+          const version = plugin.version ? ` v${plugin.version}` : ''
+          const issueLines = (Array.isArray(plugin.issues) ? plugin.issues : [])
+            .map(issue => `- ${describeIssue(issue)} [${issue.kind ?? 'issue'}]`)
+          const diagnosticLines = (Array.isArray(plugin.diagnostics) ? plugin.diagnostics : [])
+            .map(diagnostic => `- ${String(diagnostic)}`)
+          const rowLines = (Array.isArray(plugin.rows) ? plugin.rows : []).map(row =>
+            `- ${row.moduleName ?? '—'}: ${row.fiberPhase ?? '—'}${row.enabled === false ? ' (disabled)' : ''}${row.diagnostic ? ` · ${row.diagnostic}` : ''}`)
+          const tools = Array.isArray(plugin.tools) ? plugin.tools : []
+          const toolLines = tools.slice(0, 20).map(tool =>
+            `- ${tool.name}: calls=${tool.calls ?? 0}, errors=${tool.errors ?? 0}, recentCalls=${tool.recentCalls ?? 0}, recentErrorRate=${Math.round((tool.recentErrorRate ?? 0) * 100)}%, maxMs=${tool.maxMs ?? 0}${tool.current === false ? ', current=false' : ''}`)
+          if (tools.length > 20) toolLines.push(`- ... ${tools.length - 20} more tools`)
+          const lastUsed = Number.isFinite(plugin.lastUsedAt) ? new Date(plugin.lastUsedAt).toISOString() : 'never'
+          const metrics = `calls=${plugin.calls ?? 0}, errors=${plugin.errors ?? 0}, recentCalls=${plugin.recentCalls ?? 0}, recentErrorRate=${Math.round((plugin.recentErrorRate ?? 0) * 100)}%, avgMs=${Math.round(plugin.avgMs ?? 0)}, maxMs=${plugin.maxMs ?? 0}, lastUsedAt=${lastUsed}`
+          const suggestion = suggestionFor(plugin)
+          const status = `${plugin.status ?? 'unknown'}${plugin.errorCode ? ` (${plugin.errorCode})` : ''} · ${plugin.verdict ?? 'unknown'} · ${plugin.enabled === true ? 'yes' : 'no'}`
+          const lines = chinese
+            ? [
+              '我在 DSH 里遇到插件异常，请根据下面的监控信息帮我定位原因，并给出可执行的修复方案。',
+              '',
+              `插件：${title} (${plugin.name})${version}`,
+              `状态/判定/已启用：${status}`,
+              '异常原因：',
+              ...(issueLines.length > 0 ? issueLines : ['- 无结构化 issue']),
+              '诊断：',
+              ...(diagnosticLines.length > 0 ? diagnosticLines : ['- 无额外诊断']),
+              `指标：${metrics}`,
+              '工具：',
+              ...(toolLines.length > 0 ? toolLines : ['- 无工具']),
+              '插件行：',
+              ...(rowLines.length > 0 ? rowLines : ['- 无插件行']),
+              `修复建议：${suggestion ?? '无'}`,
+              '',
+              '请先判断这是版本不兼容、插件包错误、插件行加载失败，还是工具错误率/延迟问题；给出最小修复步骤，并说明是否需要更新、停用或修改配置。停用或卸载前说明影响，不要清除统计数据。',
+            ]
+            : [
+              'I am seeing a plugin anomaly in DSH. Use the monitoring details below to identify the cause and give me a concrete fix.',
+              '',
+              `Plugin: ${title} (${plugin.name})${version}`,
+              `Status/verdict/enabled: ${status}`,
+              'What is wrong:',
+              ...(issueLines.length > 0 ? issueLines : ['- No structured issue']),
+              'Diagnostics:',
+              ...(diagnosticLines.length > 0 ? diagnosticLines : ['- No extra diagnostics']),
+              `Metrics: ${metrics}`,
+              'Tools:',
+              ...(toolLines.length > 0 ? toolLines : ['- No tools']),
+              'Plugin rows:',
+              ...(rowLines.length > 0 ? rowLines : ['- No plugin rows']),
+              `Suggested next step: ${suggestion ?? 'none'}`,
+              '',
+              'First decide whether this is a version incompatibility, a bundle error, a plugin-row load failure, or a tool error-rate/latency issue. Give the smallest safe fix and say whether an update, disable, or config change is needed. Explain the impact before disabling or uninstalling; do not clear statistics.',
+            ]
+          return lines.join('\n')
+        }
+
+        async function copyPluginIssue(plugin) {
+          setActionFeedback(null)
+          try {
+            await copyTextToClipboard(pluginIssueReport(plugin))
+            setPluginCopiedName(plugin.name)
+          } catch (error) {
+            setActionFeedback({ tone: 'error', message: `${t('llmCopyFailed')}: ${error?.message || String(error)}` })
+          }
+        }
+
         function pluginCard(plugin) {
           const rows = Array.isArray(plugin.rows) ? plugin.rows : []
           const tools = Array.isArray(plugin.tools) ? plugin.tools : []
@@ -1393,6 +1464,11 @@ window.__ModuleLoader__.load({
             h('div', { className: 'pum-card-actions' },
               suggestion !== null ? h('div', { className: 'pum-hint' }, suggestion) : null,
               h('div', { className: 'pum-card-buttons' },
+                issues.length > 0 ? h('button', {
+                  type: 'button',
+                  className: 'pum-btn',
+                  onClick: () => { void copyPluginIssue(plugin) },
+                }, pluginCopiedName === plugin.name ? t('llmCopiedShort') : t('pluginCopyIssueAction')) : null,
                 openPackage !== null ? h('button', {
                   type: 'button',
                   className: 'pum-btn',
