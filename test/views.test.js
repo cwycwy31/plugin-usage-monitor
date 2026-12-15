@@ -176,3 +176,39 @@ test('high recent error rate and slow calls both flag a suspicious bundle', () =
   assert.equal(slow.plugins[0].tools[0].slow, true)
   assert.equal(slow.summary.suspicious, 1)
 })
+
+test('historical tools keep their calls under the owning bundle', () => {
+  const state = createState(100)
+  recordCall(state, { tool: 'retired', at: 101, durationMs: 5, error: false })
+  const result = buildPluginViews({
+    bundles: [makeBundle('@test/a')],
+    plugins: [makePlugin('@test/a')],
+    owners: { alpha: '@test/a', retired: '@test/a' },
+    toolNames: ['alpha'],
+    state,
+    config,
+    now: 101,
+  })
+  const view = viewOf(result, '@test/a')
+  assert.deepEqual(view.tools.map(tool => tool.name), ['alpha', 'retired'])
+  assert.equal(view.calls, 1)
+  assert.equal(view.verdict, 'used')
+  assert.equal(view.tools.find(tool => tool.name === 'retired').current, false)
+})
+
+test('historical unattributed tools stay visible', () => {
+  const state = createState(100)
+  recordCall(state, { tool: 'orphan', at: 101, durationMs: 5, error: false })
+  const result = buildPluginViews({
+    bundles: [makeBundle('@test/a')],
+    plugins: [makePlugin('@test/a')],
+    owners: {},
+    toolNames: [],
+    state,
+    config,
+    now: 101,
+  })
+  assert.deepEqual(result.unattributedTools.map(tool => tool.name), ['orphan'])
+  assert.equal(result.unattributedTools[0].calls, 1)
+  assert.equal(result.unattributedTools[0].current, false)
+})

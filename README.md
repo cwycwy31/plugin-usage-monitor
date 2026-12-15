@@ -4,7 +4,7 @@ Shows which installed DSH plugin bundles are actually used, which look suspiciou
 
 ## Where it is
 
-Install this bundle in the current profile, reload the page, then open **Plugins → Usage**. The tab shows:
+Install this bundle in the current profile, reload the page, then open **Plugins → Usage** (**Plugins → 使用情况** when the UI is in Chinese). The tab shows:
 
 - a summary of enabled/installed bundles, unused candidates, suspicious bundles, bundles whose usage cannot be judged, and paused tools;
 - one card per profile-installed bundle with its status, recent use, calls, errors, error rate, latency, and attributed tools;
@@ -16,9 +16,11 @@ The monitor only shows the profile it is running in. It does not read other prof
 
 ## What is authoritative, and what is inferred
 
-- **Authoritative from DSH events:** tool call counts, errors, latency, last-used time, plugin row state and diagnostics, and tool exposure while the monitor is running.
-- **Inferred:** which bundle owns a tool. DSH does not expose a tool's registering plugin, so the monitor scans profile-installed bundle sources for `register({ name: "..." })`-shaped code and intersects that with the tools currently registered in DSH. Source scanning is read-only and bounded. A name inferred for two bundles is treated as ambiguous and not attributed. Use `toolOwners` in config to correct or add ownership.
+- **Authoritative from DSH events:** tool call counts, errors, latency, last-used time, plugin row state and diagnostics, and tool exposure while the monitor is running. A tool that was used and later unregistered keeps its recorded calls in the card or in the unattributed list, marked as retired.
+- **Inferred:** which bundle owns a tool. DSH does not expose a tool's registering plugin, so the monitor scans profile-installed bundle sources for `register({ name: "..." })`-shaped code and intersects that with tools currently registered in DSH plus tool names already present in the recorded statistics. Source scanning is read-only and bounded. A name inferred for two bundles is treated as ambiguous and not attributed. Use `toolOwners` in config to correct or add ownership. A removed tool can still lose its owner if its source no longer contains the name and no override exists; its calls remain visible as unattributed.
 - **Not observable:** whether a plugin's UI was clicked, whether a skill or command was used, and background work outside the DSH tool pipeline. A bundle with no attributed tools is shown as **Cannot judge**, never as unused. Disabled bundles are shown as disabled, not unused.
+
+The card's **Combined last-20 error rate** (各工具近 20 次合计错误率) sums each attributed tool's own latest 20 calls; it is not the bundle's true last 20 calls across all tools. Suspicious-bundle flags use each tool's own last 20 calls.
 
 Statistics start when the monitor is first enabled and persist across restarts and disable/enable cycles. Earlier Sessions are not backfilled. A call count of zero means "not called since monitoring began", not "never called in this installation".
 
@@ -69,7 +71,7 @@ Invalid values fall back to defaults; numeric values are clamped to the ranges a
 
 ## Data
 
-Stats are stored locally at `$DSH_HOME/plugin-usage-monitor/<profile>.json` (`DSH_HOME` defaults to `~/.dsh`, profile to `default`). Nothing is uploaded. Raw tool arguments and results are never written; loop detection hashes them in memory only. Daily buckets are kept for `retentionDays`, totals and last-used times remain, and the newest 200 alerts are kept. A corrupt state file is replaced with a fresh one and the tab shows a warning.
+Stats are stored locally at `$DSH_HOME/plugin-usage-monitor/<profile>.json`. The profile name comes from `DSH_PROFILE`; if that is absent the monitor uses the `DSH_PROFILE_DIR` folder name, then falls back to `default`. `DSH_HOME` defaults to `~/.dsh`. If a Host process provides neither profile variable, profiles sharing that Host and home would share `default.json`. Nothing is uploaded. Raw tool arguments and results are never written; loop detection hashes them in memory only. Daily buckets are kept for `retentionDays`, totals and last-used times remain, and the newest 200 alerts are kept. A corrupt state file is replaced with a fresh one and the tab shows a warning.
 
 ## Limitations
 
@@ -79,3 +81,4 @@ Stats are stored locally at `$DSH_HOME/plugin-usage-monitor/<profile>.json` (`DS
 - A tool call made without a Session counts in statistics but cannot trigger a per-Session brake.
 - The monitor does not measure memory/CPU cost or count UI clicks.
 - The tab needs the Host route `/__plugin-usage/overview`; if it is unreachable, the tab shows a retryable error instead of an empty list.
+- Tool history is kept only through recorded statistics and source scanning; there is no durable per-tool ownership table independent of the bundle source.

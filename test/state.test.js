@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createState, loadState, saveState, recordCall, pruneState, localDay } from '../lib/state.js'
+import { createState, loadState, saveState, recordCall, pruneState, localDay, resolveStatePath } from '../lib/state.js'
 
 test('recordCall updates totals, day bucket, and recent cap', () => {
   const now = new Date(2026, 11, 15, 10, 0, 0).getTime()
@@ -48,4 +48,16 @@ test('prune removes old days and keeps totals', () => {
   pruneState(s, { retentionDays: 30 }, now)
   assert.equal(Object.keys(s.tools.x.days).length, 0)
   assert.equal(s.tools.x.calls, 1)
+})
+
+test('state path uses DSH_PROFILE and falls back to the profile directory name', () => {
+  const home = join(process.cwd(), 'fake-home')
+  assert.equal(
+    resolveStatePath({ DSH_HOME: home, DSH_PROFILE: 'work' }),
+    join(home, 'plugin-usage-monitor', 'work.json'),
+  )
+  assert.equal(
+    resolveStatePath({ DSH_HOME: home, DSH_PROFILE_DIR: join(home, 'profiles', 'desktop') }),
+    join(home, 'plugin-usage-monitor', 'desktop.json'),
+  )
 })

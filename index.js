@@ -140,6 +140,7 @@ export async function apply(ctx, rawConfig = {}) {
   async function rebuildInventory() {
     const pluginManager = ctx.get('pluginManager')
     if (pluginManager === undefined) {
+      addWarning('Plugin manager is not available, so the plugin inventory cannot be read.')
       inventory = emptyInventory()
       return
     }
@@ -154,7 +155,7 @@ export async function apply(ctx, rawConfig = {}) {
     } catch {
       toolNames = []
     }
-    const toolSet = new Set(toolNames)
+    const toolSet = new Set([...toolNames, ...Object.keys(state.tools)])
     const installedProfileBundles = boundedBundles.filter(bundle =>
       bundle.installed === true && bundle.availability === 'profile',
     )

@@ -17,7 +17,7 @@ window.__ModuleLoader__.load({
         resumeFailed: '恢复失败',
         since: '统计始于',
         updated: '最近更新',
-        emptyPlugins: '当前 profile 没有找到已安装的插件包。',
+        emptyPlugins: '当前没有可显示的已安装插件包。',
         summaryEnabled: '已启用 / 已安装',
         summaryUnused: '未使用候选',
         summarySuspicious: '疑似异常',
@@ -40,7 +40,7 @@ window.__ModuleLoader__.load({
         never: '监测以来未使用',
         calls: '调用',
         errors: '错误',
-        recentErrorRate: '近 20 次错误率',
+        recentErrorRate: '各工具近 20 次合计错误率',
         avgLatency: '平均耗时',
         maxLatency: '最慢',
         rows: '插件行',
@@ -54,7 +54,7 @@ window.__ModuleLoader__.load({
         tools: '工具',
         noTools: '没有可归属的工具，无法判断是否被使用。',
         unattributedTitle: '未归属工具',
-        unattributedHint: '这些工具无法可靠归到当前 profile 的插件包；它们的调用量仍然被完整记录。',
+        unattributedHint: '这些工具无法可靠归到当前 profile 的插件包，或已不再注册；它们的调用量仍然被完整记录。',
         noUnattributed: '没有未归属的当前工具。',
         brakesTitle: '正在暂停的工具',
         noBrakes: '当前没有正在暂停的工具。',
@@ -73,6 +73,24 @@ window.__ModuleLoader__.load({
         noteHistory: '统计从监视器首次启用时开始，不回填之前的会话。',
         noteAttribution: '工具归属通过扫描插件包源码推测，可在配置里覆盖；界面类、技能类或没有可归属工具的插件显示“无法判断”，不等于没用。',
         noteBrake: '自动刹车只暂停当前会话里的那个工具，拦不住插件在 DSH 工具管线之外或请求发出前自己做的事。',
+        loadTimeout: '读取超时，请重试',
+        filtersLabel: '筛选插件',
+        clearFilter: '清除筛选',
+        hostNotice: '提示',
+        recentShort: '近20次',
+        slowShort: '慢',
+        retiredTool: '已注销',
+        resumeDenied: '没有权限恢复这个工具，请刷新页面或重新登录后再试。',
+        resumeTimeout: '恢复请求超时，请重试。',
+        noteSuspiciousA: '疑似异常 = 加载失败，或某工具最近 20 次中至少',
+        noteSuspiciousB: '次调用且错误率超过',
+        noteSuspiciousC: '%，或最慢耗时超过',
+        noteSuspiciousD: '。',
+        noteBrakePolicyA: '自动刹车：同一会话同一工具连续失败',
+        noteBrakePolicyB: '次，或参数和结果相同的重复调用',
+        noteBrakePolicyC: '次，就暂停该工具',
+        noteBrakePolicyD: '，也可在面板里手动恢复。',
+        noteBrakeOff: '自动刹车已关闭，只告警不暂停。',
       },
       en: {
         tab: 'Usage',
@@ -84,7 +102,7 @@ window.__ModuleLoader__.load({
         resumeFailed: 'Could not resume the tool',
         since: 'Recording since',
         updated: 'Updated',
-        emptyPlugins: 'No installed plugin bundles were found for this profile.',
+        emptyPlugins: 'No installed plugin bundles are available to show for this profile.',
         summaryEnabled: 'Enabled / installed',
         summaryUnused: 'Unused candidates',
         summarySuspicious: 'Suspicious',
@@ -107,7 +125,7 @@ window.__ModuleLoader__.load({
         never: 'Not used since monitoring began',
         calls: 'Calls',
         errors: 'Errors',
-        recentErrorRate: 'Last-20 error rate',
+        recentErrorRate: 'Combined last-20 error rate',
         avgLatency: 'Avg latency',
         maxLatency: 'Slowest',
         rows: 'Plugin rows',
@@ -121,7 +139,7 @@ window.__ModuleLoader__.load({
         tools: 'Tools',
         noTools: 'No attributable tools, so usage cannot be judged.',
         unattributedTitle: 'Unattributed tools',
-        unattributedHint: 'These tools cannot be reliably assigned to a profile bundle; their calls are still recorded.',
+        unattributedHint: 'These tools cannot be reliably assigned to a profile bundle, or are no longer registered; their calls are still recorded.',
         noUnattributed: 'No current tools are unattributed.',
         brakesTitle: 'Paused tools',
         noBrakes: 'No tools are paused right now.',
@@ -140,6 +158,24 @@ window.__ModuleLoader__.load({
         noteHistory: 'Statistics start when the monitor is first enabled; earlier Sessions are not backfilled.',
         noteAttribution: 'Tool ownership is inferred from bundle sources and can be overridden in config. UI-only, skill-only, or plug-ins without attributable tools show "Cannot judge", not unused.',
         noteBrake: 'Auto-braking pauses only that tool in the current Session. It cannot stop work a plugin does outside the DSH tool pipeline or before a request is sent.',
+        loadTimeout: 'The request timed out. Try again.',
+        filtersLabel: 'Filter plugins',
+        clearFilter: 'Clear filter',
+        hostNotice: 'Notice',
+        recentShort: 'Last 20',
+        slowShort: 'Slow',
+        retiredTool: 'Retired',
+        resumeDenied: 'You cannot resume this tool. Refresh the page or sign in again and retry.',
+        resumeTimeout: 'The resume request timed out. Try again.',
+        noteSuspiciousA: 'Suspicious = a load failure, or a tool with at least ',
+        noteSuspiciousB: ' recent calls and error rate above ',
+        noteSuspiciousC: '%, or a slowest call above ',
+        noteSuspiciousD: '.',
+        noteBrakePolicyA: 'Auto-brake: after ',
+        noteBrakePolicyB: ' consecutive errors for the same tool in one Session, or ',
+        noteBrakePolicyC: ' identical repeated calls, that tool is paused for ',
+        noteBrakePolicyD: ', or until resumed here.',
+        noteBrakeOff: 'Auto-braking is off; alerts only.',
       },
     }
 
@@ -158,6 +194,9 @@ window.__ModuleLoader__.load({
 .pum-banner-warn { border-color:var(--dsw-alias-state-warn-primary); color:var(--dsw-alias-state-warn-primary); }
 .pum-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
 .pum-stat { background:var(--dsw-alias-bg-layer-1); border:1px solid var(--dsw-alias-border-l1); border-radius:10px; padding:10px 12px; min-width:0; }
+.pum-stat-action { cursor:pointer; text-align:left; font:inherit; color:inherit; }
+.pum-stat-action:hover { background:var(--dsw-alias-bg-layer-2); }
+.pum-stat-action:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
 .pum-stat-value { font-size:20px; font-weight:600; line-height:1.25; font-variant-numeric:tabular-nums; }
 .pum-stat-label { color:var(--dsw-alias-label-secondary); font-size:12px; margin-top:2px; }
 .pum-stat-warn .pum-stat-value { color:var(--dsw-alias-state-warn-primary); }
@@ -168,6 +207,7 @@ window.__ModuleLoader__.load({
 .pum-filter[aria-pressed="true"] { border-color:var(--dsw-alias-brand-primary); color:var(--dsw-alias-brand-primary); background:var(--dsw-alias-bg-layer-2); }
 .pum-filter:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
 .pum-card { background:var(--dsw-alias-bg-layer-1); border:1px solid var(--dsw-alias-border-l1); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px; min-width:0; }
+.pum-cards { display:flex; flex-direction:column; gap:12px; }
 .pum-card-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; }
 .pum-card-title-wrap { min-width:0; flex:1 1 220px; }
 .pum-card-title { margin:0; font-size:14px; font-weight:600; overflow-wrap:anywhere; }
@@ -186,8 +226,9 @@ window.__ModuleLoader__.load({
 .pum-metric-bad .pum-metric-value { color:var(--dsw-alias-state-error-primary); }
 .pum-tools-block { display:flex; flex-direction:column; gap:6px; }
 .pum-tools { display:flex; flex-wrap:wrap; gap:6px; }
-.pum-tool { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--dsw-alias-border-l1); border-radius:8px; padding:3px 8px; font-size:11px; line-height:1.5; background:var(--dsw-alias-bg-base); color:var(--dsw-alias-label-secondary); max-width:100%; overflow-wrap:anywhere; }
+.pum-tool { display:inline-flex; align-items:center; flex-wrap:wrap; gap:4px 6px; border:1px solid var(--dsw-alias-border-l1); border-radius:8px; padding:3px 8px; font-size:11px; line-height:1.5; background:var(--dsw-alias-bg-base); color:var(--dsw-alias-label-secondary); max-width:100%; overflow-wrap:anywhere; }
 .pum-tool-name { color:var(--dsw-alias-label-primary); font-weight:500; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+.pum-tool-retired { color:var(--dsw-alias-label-caption); }
 .pum-tool-high { border-color:var(--dsw-alias-state-error-primary); color:var(--dsw-alias-state-error-primary); }
 .pum-tool-low { border-color:var(--dsw-alias-state-warn-primary); color:var(--dsw-alias-state-warn-primary); }
 .pum-muted { color:var(--dsw-alias-label-secondary); font-size:12px; }
@@ -218,6 +259,7 @@ window.__ModuleLoader__.load({
 .pum-notes-title { margin:0 0 4px; color:var(--dsw-alias-label-primary); font-weight:600; }
 .pum-notes ul { margin:0; padding-left:18px; display:flex; flex-direction:column; gap:3px; }
 .pum-empty { border:1px dashed var(--dsw-alias-border-l2); border-radius:10px; padding:18px 14px; text-align:center; color:var(--dsw-alias-label-secondary); font-size:12px; }
+.pum-empty .pum-btn { margin-top:8px; }
 .pum-error-card { border:1px solid var(--dsw-alias-state-error-primary); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px; color:var(--dsw-alias-state-error-primary); background:var(--dsw-alias-bg-layer-2); overflow-wrap:anywhere; }
 .pum-loading { color:var(--dsw-alias-label-secondary); font-size:12px; padding:12px 0; }
 @media (max-width:560px){ .pum-summary { grid-template-columns:repeat(2,minmax(0,1fr)); } .pum-card { padding:12px; } }
@@ -256,33 +298,53 @@ window.__ModuleLoader__.load({
       const [overview, setOverview] = useState({ status: 'loading', data: null, error: null })
       useEffect(() => {
         let active = true
-        let controller = null
-        let timer = null
+        let inFlight = false
+        const controllers = new Set()
         const overviewUrl = new URL('__plugin-usage/overview', document.baseURI).toString()
         async function load() {
-          if (document.visibilityState === 'hidden') return
-          if (controller !== null) controller.abort()
-          controller = new AbortController()
+          if (document.visibilityState === 'hidden' || inFlight) return
+          inFlight = true
+          const controller = new AbortController()
+          controllers.add(controller)
+          let timedOut = false
+          const timeout = setTimeout(() => {
+            timedOut = true
+            controller.abort()
+          }, 15000)
           try {
             const response = await fetch(overviewUrl, {
               signal: controller.signal,
               credentials: 'same-origin',
               headers: { accept: 'application/json' },
             })
-            if (!response.ok) throw new Error(`HTTP ${response.status}`)
+            if (!response.ok) {
+              let detail = ''
+              try {
+                const body = await response.json()
+                if (typeof body?.error === 'string') detail = body.error
+              } catch {
+                // The HTTP status is enough when the body is not JSON.
+              }
+              throw new Error(`HTTP ${response.status}${detail ? ` · ${detail}` : ''}`)
+            }
             const data = await response.json()
             if (active) setOverview({ status: 'ready', data, error: null })
           } catch (error) {
-            if (!active || error?.name === 'AbortError') return
+            if (!active) return
+            if (error?.name === 'AbortError' && !timedOut) return
             setOverview(previous => ({
               ...previous,
               status: 'error',
-              error: error?.message || String(error),
+              error: timedOut ? 'TIMEOUT' : (error?.message || String(error)),
             }))
+          } finally {
+            clearTimeout(timeout)
+            controllers.delete(controller)
+            inFlight = false
           }
         }
         void load()
-        timer = setInterval(() => { void load() }, 3000)
+        const timer = setInterval(() => { void load() }, 3000)
         const onVisibility = () => {
           if (document.visibilityState === 'visible') void load()
         }
@@ -291,7 +353,7 @@ window.__ModuleLoader__.load({
           active = false
           clearInterval(timer)
           document.removeEventListener('visibilitychange', onVisibility)
-          if (controller !== null) controller.abort()
+          for (const controller of controllers) controller.abort()
         }
       }, [attempt])
       return overview
@@ -335,7 +397,7 @@ window.__ModuleLoader__.load({
         useLocaleRevision(ctx)
         const snapshot = localeSnapshot(ctx)
         const locale = snapshot.active
-        const t = typeof props.t === 'function' ? props.t : boundT
+        const t = typeof props?.t === 'function' ? props.t : boundT
         const [filter, setFilter] = useState('all')
         const [attempt, setAttempt] = useState(0)
         const [resuming, setResuming] = useState(() => new Set())
@@ -348,6 +410,9 @@ window.__ModuleLoader__.load({
         const brakes = Array.isArray(data?.activeBrakes) ? data.activeBrakes : []
         const unattributedTools = Array.isArray(data?.unattributedTools) ? data.unattributedTools : []
         const alertConfig = data?.config?.alerts ?? { minCalls: 5, errorRatePercent: 30, slowMs: 10000 }
+        const autoBrakeConfig = data?.config?.autoBrake ?? {
+          enabled: true, consecutiveErrors: 3, identicalRepeats: 4, cooldownMs: 600000,
+        }
         const filteredPlugins = useMemo(() => plugins.filter(plugin => {
           if (filter === 'unused') return plugin.verdict === 'unused'
           if (filter === 'suspicious') return plugin.suspicious === true
@@ -355,7 +420,16 @@ window.__ModuleLoader__.load({
           return true
         }), [filter, plugins])
 
+        useEffect(() => {
+          if (resumeError === null || overview.status !== 'ready') return
+          const stillThere = (overview.data?.activeBrakes ?? []).some(brake =>
+            `${brake.sessionId}\u0000${brake.tool}` === resumeError.key,
+          )
+          if (!stillThere) setResumeError(null)
+        }, [overview, resumeError])
+
         const refresh = () => setAttempt(value => value + 1)
+        const loadErrorText = overview.error === 'TIMEOUT' ? t('loadTimeout') : overview.error
 
         async function resumeBrake(brake) {
           const key = `${brake.sessionId}\u0000${brake.tool}`
@@ -365,6 +439,12 @@ window.__ModuleLoader__.load({
             return next
           })
           setResumeError(null)
+          const controller = new AbortController()
+          let timedOut = false
+          const timeout = setTimeout(() => {
+            timedOut = true
+            controller.abort()
+          }, 15000)
           try {
             const resumeUrl = new URL('__plugin-usage/resume', document.baseURI).toString()
             const response = await fetch(resumeUrl, {
@@ -372,21 +452,32 @@ window.__ModuleLoader__.load({
               credentials: 'same-origin',
               headers: { 'content-type': 'application/json' },
               body: JSON.stringify({ sessionId: brake.sessionId, tool: brake.tool }),
+              signal: controller.signal,
             })
+            if (response.status === 404) {
+              refresh()
+              return
+            }
             if (!response.ok) {
               let detail = ''
               try {
                 const body = await response.json()
-                if (body?.error) detail = ` · ${body.error}`
+                if (typeof body?.error === 'string') detail = ` · ${body.error}`
               } catch {
                 // The HTTP status is enough when the body is not JSON.
               }
-              throw new Error(`HTTP ${response.status}${detail}`)
+              if (response.status === 401 || response.status === 403) throw new Error(t('resumeDenied'))
+              throw new Error(`${t('resumeFailed')} · HTTP ${response.status}${detail}`)
             }
             refresh()
           } catch (error) {
-            setResumeError(error?.message || String(error))
+            if (error?.name === 'AbortError') {
+              if (timedOut) setResumeError({ key, message: t('resumeTimeout') })
+            } else {
+              setResumeError({ key, message: error?.message || String(error) })
+            }
           } finally {
+            clearTimeout(timeout)
             setResuming(previous => {
               const next = new Set(previous)
               next.delete(key)
@@ -400,16 +491,25 @@ window.__ModuleLoader__.load({
           const lastUsed = tool.lastUsedAt === null || tool.lastUsedAt === undefined
             ? t('never')
             : formatTime(tool.lastUsedAt, locale)
-          const description = `${t('calls')} ${tool.calls} · ${t('errors')} ${tool.errors} · ${t('lastUsed')} ${lastUsed}`
+          const retired = tool.current === false
+          const errors = tool.errors ?? 0
+          const flags = []
+          if (tool.highErrors === true) flags.push(`${t('recentShort')} ${Math.round((tool.recentErrorRate ?? 0) * 100)}%`)
+          if (tool.slow === true) flags.push(`${t('slowShort')} ${formatDuration(tool.maxMs ?? 0)}`)
+          const description = `${tool.name}${retired ? ` (${t('retiredTool')})` : ''} · ${t('calls')} ${tool.calls} · ${t('errors')} ${errors}${flags.length > 0 ? ` · ${flags.join(' · ')}` : ''} · ${t('lastUsed')} ${lastUsed}`
           return h('span', {
             key: tool.name,
             className: `pum-tool${tone}`,
             title: description,
-            'aria-label': `${tool.name}: ${description}`,
+            'aria-label': description,
           },
-          h('span', { className: 'pum-tool-name' }, tool.name),
-          h('span', null, String(tool.calls)),
-          tool.errors > 0 ? h('span', null, `×${tool.errors}`) : null,
+          h('span', { className: 'pum-tool-name', key: 'name' }, tool.name),
+          retired ? h('span', { className: 'pum-tool-retired', key: 'retired' }, t('retiredTool')) : null,
+          h('span', { key: 'calls' }, `${t('calls')} ${tool.calls}`),
+          errors > 0 ? h('span', { key: 'errors' }, `${t('errors')} ${errors}`) : null,
+          tool.highErrors === true ? h('span', { key: 'high' }, `${t('recentShort')} ${Math.round((tool.recentErrorRate ?? 0) * 100)}%`) : null,
+          tool.slow === true ? h('span', { key: 'slow' }, `${t('slowShort')} ${formatDuration(tool.maxMs ?? 0)}`) : null,
+          h('span', { key: 'last' }, `${t('lastUsed')} ${lastUsed}`),
           )
         }
 
@@ -420,12 +520,14 @@ window.__ModuleLoader__.load({
           const calls = plugin.calls ?? 0
           const badRecent = (plugin.recentCalls ?? 0) >= alertConfig.minCalls
             && (plugin.recentErrorRate ?? 0) * 100 > alertConfig.errorRatePercent
+          const status = plugin.status ?? 'unknown'
+          const statusKey = `status${status[0]?.toUpperCase() ?? ''}${status.slice(1)}`
           const badges = []
-          badges.push(badge(t(`status${plugin.status[0].toUpperCase()}${plugin.status.slice(1)}`), statusTone(plugin.status)))
+          badges.push(badge(t(statusKey), statusTone(status)))
           if (plugin.verdict === 'used') badges.push(badge(t('verdictUsed'), 'accent'))
           else if (plugin.verdict === 'unused') badges.push(badge(t('verdictUnused'), 'warn'))
           else if (plugin.verdict === 'unknown') badges.push(badge(t('verdictUnknown'), 'muted'))
-          if (plugin.suspicious === true && plugin.verdict !== 'failed') badges.push(badge(t('suspicious'), 'error'))
+          if (plugin.suspicious === true) badges.push(badge(t('suspicious'), 'error'))
 
           return h('article', { className: 'pum-card', key: plugin.name },
             h('div', { className: 'pum-card-head' },
@@ -438,14 +540,14 @@ window.__ModuleLoader__.load({
               ),
               h('div', { className: 'pum-badges' }, badges),
             ),
-            plugin.description ? h('p', { className: 'pum-desc' }, plugin.description) : null,
+            plugin.description ? h('p', { className: 'pum-desc', title: plugin.description }, plugin.description) : null,
             h('div', { className: 'pum-metrics' },
               metric(t('lastUsed'), plugin.lastUsedAt ? formatTime(plugin.lastUsedAt, locale) : t('never'), false),
               metric(t('calls'), String(calls), false),
               metric(t('errors'), String(plugin.errors ?? 0), (plugin.errors ?? 0) > 0),
               metric(t('recentErrorRate'), (plugin.recentCalls ?? 0) > 0 ? `${Math.round((plugin.recentErrorRate ?? 0) * 100)}%` : '—', badRecent),
               metric(t('avgLatency'), calls > 0 ? formatDuration(plugin.avgMs ?? 0) : '—', false),
-              metric(t('maxLatency'), calls > 0 ? formatDuration(plugin.maxMs ?? 0) : '—', false),
+              metric(t('maxLatency'), calls > 0 ? formatDuration(plugin.maxMs ?? 0) : '—', calls > 0 && (plugin.maxMs ?? 0) > alertConfig.slowMs),
             ),
             diagnostics.length > 0 ? h('div', { className: 'pum-diagnostics' }, diagnostics.map((diagnostic, index) =>
               h('div', { key: index }, diagnostic),
@@ -469,12 +571,12 @@ window.__ModuleLoader__.load({
 
         const header = h('div', { className: 'pum-toolbar' },
           h('div', { className: 'pum-heading' },
-            h('div', { className: 'pum-title' }, t('title')),
+            h('h2', { className: 'pum-title' }, t('title')),
             data ? h('div', { className: 'pum-sub' },
               `${t('since')} ${formatTime(data.startedAt, locale)} · ${t('updated')} ${formatTime(data.generatedAt, locale)}`,
             ) : null,
           ),
-          data ? h('button', { type: 'button', className: 'pum-btn', onClick: refresh }, t('refresh')) : null,
+          h('button', { type: 'button', className: 'pum-btn', onClick: refresh }, t('refresh')),
         )
 
         const style = h('style', { key: 'style' }, CSS)
@@ -486,18 +588,18 @@ window.__ModuleLoader__.load({
             overview.status === 'error'
               ? h('div', { className: 'pum-error-card', role: 'alert' },
                 h('strong', null, t('loadError')),
-                h('span', null, overview.error),
+                h('span', null, loadErrorText),
                 h('div', null, h('button', { type: 'button', className: 'pum-btn', onClick: refresh }, t('retry'))),
               )
-              : h('div', { className: 'pum-loading' }, t('loading')),
+              : h('div', { className: 'pum-loading', role: 'status' }, t('loading')),
           )
         }
 
         const stats = [
           { key: 'enabled', label: t('summaryEnabled'), value: `${summary.enabled ?? 0} / ${summary.bundles ?? 0}`, tone: '' },
-          { key: 'unused', label: t('summaryUnused'), value: String(summary.unused ?? 0), tone: (summary.unused ?? 0) > 0 ? ' pum-stat-warn' : '' },
-          { key: 'suspicious', label: t('summarySuspicious'), value: String(summary.suspicious ?? 0), tone: (summary.suspicious ?? 0) > 0 ? ' pum-stat-error' : '' },
-          { key: 'unknown', label: t('summaryUnknown'), value: String(summary.unknown ?? 0), tone: '' },
+          { key: 'unused', label: t('summaryUnused'), value: String(summary.unused ?? 0), tone: (summary.unused ?? 0) > 0 ? ' pum-stat-warn' : '', filter: 'unused' },
+          { key: 'suspicious', label: t('summarySuspicious'), value: String(summary.suspicious ?? 0), tone: (summary.suspicious ?? 0) > 0 ? ' pum-stat-error' : '', filter: 'suspicious' },
+          { key: 'unknown', label: t('summaryUnknown'), value: String(summary.unknown ?? 0), tone: '', filter: 'unknown' },
           { key: 'brakes', label: t('summaryBrakes'), value: String(brakes.length), tone: brakes.length > 0 ? ' pum-stat-warn' : '' },
         ]
 
@@ -507,20 +609,41 @@ window.__ModuleLoader__.load({
           ['suspicious', t('filterSuspicious')],
           ['unknown', t('filterUnknown')],
         ]
+        const suspiciousNote = [
+          t('noteSuspiciousA'), String(alertConfig.minCalls), t('noteSuspiciousB'),
+          String(alertConfig.errorRatePercent), t('noteSuspiciousC'), formatDuration(alertConfig.slowMs), t('noteSuspiciousD'),
+        ].join('')
+        const brakePolicyNote = autoBrakeConfig.enabled
+          ? [
+            t('noteBrakePolicyA'), String(autoBrakeConfig.consecutiveErrors), t('noteBrakePolicyB'),
+            String(autoBrakeConfig.identicalRepeats), t('noteBrakePolicyC'), formatDuration(autoBrakeConfig.cooldownMs), t('noteBrakePolicyD'),
+          ].join('')
+          : t('noteBrakeOff')
 
         return h('div', { className: 'pum-root', 'data-plugin-usage-tab': 'true' },
           style,
           header,
           overview.status === 'error' ? h('div', { className: 'pum-banner pum-banner-error', role: 'alert' },
-            h('span', null, `${t('loadError')}: ${overview.error}`),
+            h('span', null, `${t('loadError')}: ${loadErrorText}`),
             h('button', { type: 'button', className: 'pum-btn', onClick: refresh }, t('retry')),
           ) : null,
-          data.stateWarning ? h('div', { className: 'pum-banner pum-banner-warn' }, data.stateWarning) : null,
-          h('div', { className: 'pum-summary' }, stats.map(stat => h('div', { className: `pum-stat${stat.tone}`, key: stat.key },
-            h('div', { className: 'pum-stat-value' }, stat.value),
-            h('div', { className: 'pum-stat-label' }, stat.label),
-          ))),
-          plugins.length > 0 ? h('div', { className: 'pum-filters', role: 'group' }, filters.map(([value, label]) => h('button', {
+          data.stateWarning ? h('div', { className: 'pum-banner pum-banner-warn', role: 'status' }, `${t('hostNotice')}: ${data.stateWarning}`) : null,
+          h('div', { className: 'pum-summary' }, stats.map(stat => {
+            const inner = [
+              h('div', { className: 'pum-stat-value', key: 'value' }, stat.value),
+              h('div', { className: 'pum-stat-label', key: 'label' }, stat.label),
+            ]
+            return stat.filter
+              ? h('button', {
+                type: 'button',
+                key: stat.key,
+                className: `pum-stat pum-stat-action${stat.tone}`,
+                'aria-label': `${stat.label}: ${stat.value}`,
+                onClick: () => setFilter(stat.filter),
+              }, inner)
+              : h('div', { className: `pum-stat${stat.tone}`, key: stat.key }, inner)
+          })),
+          plugins.length > 0 ? h('div', { className: 'pum-filters', role: 'group', 'aria-label': t('filtersLabel') }, filters.map(([value, label]) => h('button', {
             type: 'button',
             key: value,
             className: 'pum-filter',
@@ -529,7 +652,7 @@ window.__ModuleLoader__.load({
           }, label))) : null,
           h('section', { className: 'pum-section' },
             h('div', { className: 'pum-section-head' }, h('h3', { className: 'pum-section-title' }, t('brakesTitle'))),
-            resumeError ? h('div', { className: 'pum-banner pum-banner-error', role: 'alert' }, `${t('resumeFailed')}: ${resumeError}`) : null,
+            resumeError ? h('div', { className: 'pum-banner pum-banner-error', role: 'alert' }, resumeError.message) : null,
             brakes.length > 0 ? h('ul', { className: 'pum-brake-list' }, brakes.map(brake => {
               const key = `${brake.sessionId}\u0000${brake.tool}`
               const busy = resuming.has(key)
@@ -548,6 +671,7 @@ window.__ModuleLoader__.load({
                   type: 'button',
                   className: 'pum-btn',
                   disabled: busy,
+                  'aria-busy': busy,
                   onClick: () => { void resumeBrake(brake) },
                 }, busy ? t('resuming') : t('resume')),
               )
@@ -556,7 +680,12 @@ window.__ModuleLoader__.load({
           plugins.length === 0
             ? h('div', { className: 'pum-empty' }, t('emptyPlugins'))
             : filteredPlugins.length === 0
-              ? h('div', { className: 'pum-empty' }, t('emptyFilter'))
+              ? h('div', { className: 'pum-empty' },
+                t('emptyFilter'),
+                filter !== 'all' ? h('div', null, h('button', {
+                  type: 'button', className: 'pum-btn', onClick: () => setFilter('all'),
+                }, t('clearFilter'))) : null,
+              )
               : h('div', { className: 'pum-cards' }, filteredPlugins.map(pluginCard)),
           h('section', { className: 'pum-section' },
             h('div', { className: 'pum-section-head' },
@@ -591,6 +720,8 @@ window.__ModuleLoader__.load({
             h('ul', null,
               h('li', null, t('noteHistory')),
               h('li', null, t('noteAttribution')),
+              h('li', null, suspiciousNote),
+              h('li', null, brakePolicyNote),
               h('li', null, t('noteBrake')),
             ),
           ),

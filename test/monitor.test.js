@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { normalizeConfig } from '../lib/config.js'
 import { createState } from '../lib/state.js'
-import { Monitor, summarizeRecent } from '../lib/monitor.js'
+import { Monitor, summarizeRecent, brakeDenialMessage } from '../lib/monitor.js'
 
 const T0 = 1_000_000
 
@@ -111,4 +111,14 @@ test('state keeps unexpired brakes across a new Monitor', () => {
   const second = new Monitor({ config: first.config, state: first.state, now: () => T0 + 1000 })
   assert.ok(second.isBraking('s1', 'x'))
   assert.equal(first.state.tools.x.calls, 3)
+})
+
+test('denial message names the tool, reason, cooldown, and both tab labels', () => {
+  const text = brakeDenialMessage({
+    tool: 'read', reason: 'consecutive_errors', triggeredAt: 0, until: 600000,
+  })
+  assert.match(text, /read/)
+  assert.match(text, /consecutive errors/)
+  assert.match(text, /10 min/)
+  assert.match(text, /Plugins → Usage \(使用情况\)/)
 })
