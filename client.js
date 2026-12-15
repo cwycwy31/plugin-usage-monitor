@@ -123,6 +123,47 @@ window.__ModuleLoader__.load({
         toggleDenied: '没有权限启用/停用插件，请刷新页面或重新登录。',
         toggleTimeout: '启用/停用请求超时，请重试。',
         toggleRestartRequired: '更改已保存，但需要重启 DSH 才能完全生效。',
+        llmTitle: '模型调用',
+        llmHint: '看门狗监控模型请求，不只是工具调用。',
+        llmUnavailable: '当前 Host 没有可用的 LLM 服务，模型调用监控不可用。',
+        llmDisabled: '模型调用监控已在插件配置里关闭。',
+        llmEmpty: '还没有模型调用数据。',
+        llmNoAlerts: '目前没有模型调用异常。',
+        llmWindowCalls: '窗口内调用',
+        llmWindowTokens: '窗口内 token',
+        llmAlerts: '模型异常',
+        llmPausedCount: '已暂停会话',
+        llmSessions: '最近会话',
+        llmAlertTitle: '模型调用异常',
+        llmAlertCoalesced: '条新的模型调用异常',
+        llmOpenUsage: '打开 插件 → 使用情况 查看。',
+        llmCallsWord: '次调用',
+        llmTokensWord: 'token',
+        llmReasonNoProgress: '调用无进展',
+        llmReasonIdleBurn: '空闲时仍调用模型',
+        llmReasonTokenBurn: 'token 消耗过高',
+        llmReasonStalled: '模型调用卡住',
+        llmUsagePartial: '部分调用未返回用量',
+        llmAutoPause: '自动暂停',
+        llmAutoPauseHint: '开启后，命中模型调用异常会暂停该会话继续发模型请求，直到你手动恢复。',
+        llmAutoPauseFailed: '切换自动暂停失败',
+        llmResume: '恢复',
+        llmResuming: '恢复中…',
+        llmResumeFailed: '恢复模型调用失败',
+        llmPaused: '已暂停，等待恢复',
+        llmRunning: '运行中',
+        llmIdle: '空闲',
+        llmNotifyEnable: '开启桌面通知',
+        llmNotifyTest: '发送测试通知',
+        llmNotifyDenied: '桌面通知已被拒绝',
+        llmNotifyUnsupported: '此环境不支持桌面通知',
+        llmNotifyHint: '未开启桌面通知时，应用内仍会弹出提示。',
+        llmNotifyTestTitle: '模型调用监视器',
+        llmNotifyTestBody: '这是一条测试通知。',
+        llmDismiss: '关闭',
+        llmThresholdHint: '判定阈值可在插件配置的 llmWatch 里调整。',
+        llmAuthDenied: '没有权限修改模型监控设置，请刷新页面或重新登录。',
+        llmRequestTimeout: '请求超时，请重试。',
       },
       en: {
         tab: 'Usage',
@@ -240,6 +281,47 @@ window.__ModuleLoader__.load({
         toggleDenied: 'You cannot enable or disable plugins. Refresh the page or sign in again.',
         toggleTimeout: 'The enable/disable request timed out. Try again.',
         toggleRestartRequired: 'The change was saved, but DSH needs a restart to finish applying it.',
+        llmTitle: 'Model calls',
+        llmHint: 'The watchdog watches model requests, not only tool calls.',
+        llmUnavailable: 'No LLM service is available on the Host, so model-call monitoring is unavailable.',
+        llmDisabled: 'Model-call monitoring is disabled in the plugin config.',
+        llmEmpty: 'No model-call data yet.',
+        llmNoAlerts: 'No model-call anomalies yet.',
+        llmWindowCalls: 'Calls in window',
+        llmWindowTokens: 'Tokens in window',
+        llmAlerts: 'Model anomalies',
+        llmPausedCount: 'Paused sessions',
+        llmSessions: 'Recent sessions',
+        llmAlertTitle: 'Model-call anomaly',
+        llmAlertCoalesced: 'new model-call anomalies',
+        llmOpenUsage: 'Open Plugins → Usage to review.',
+        llmCallsWord: 'calls',
+        llmTokensWord: 'tokens',
+        llmReasonNoProgress: 'No progress between calls',
+        llmReasonIdleBurn: 'Model calls while idle',
+        llmReasonTokenBurn: 'High token burn',
+        llmReasonStalled: 'Model call stalled',
+        llmUsagePartial: 'Some calls reported no usage',
+        llmAutoPause: 'Auto-pause',
+        llmAutoPauseHint: 'When on, a model-call anomaly pauses further model requests for that session until you resume it.',
+        llmAutoPauseFailed: 'Could not change auto-pause',
+        llmResume: 'Resume',
+        llmResuming: 'Resuming…',
+        llmResumeFailed: 'Could not resume model calls',
+        llmPaused: 'Paused until resumed',
+        llmRunning: 'Running',
+        llmIdle: 'Idle',
+        llmNotifyEnable: 'Enable desktop notifications',
+        llmNotifyTest: 'Send test notification',
+        llmNotifyDenied: 'Desktop notifications are blocked',
+        llmNotifyUnsupported: 'Desktop notifications are unavailable',
+        llmNotifyHint: 'In-app notices still appear when desktop notifications are off.',
+        llmNotifyTestTitle: 'Model call monitor',
+        llmNotifyTestBody: 'This is a test notification.',
+        llmDismiss: 'Dismiss',
+        llmThresholdHint: 'Thresholds can be changed in the plugin config under llmWatch.',
+        llmAuthDenied: 'You cannot change model-monitor settings. Refresh the page or sign in again.',
+        llmRequestTimeout: 'The request timed out. Try again.',
       },
     }
 
@@ -340,6 +422,12 @@ window.__ModuleLoader__.load({
 .pum-error-card { border:1px solid var(--dsw-alias-state-error-primary); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px; color:var(--dsw-alias-state-error-primary); background:var(--dsw-alias-bg-layer-2); overflow-wrap:anywhere; }
 .pum-loading { color:var(--dsw-alias-label-secondary); font-size:12px; padding:12px 0; }
 @media (max-width:560px){ .pum-summary { grid-template-columns:repeat(2,minmax(0,1fr)); } .pum-card { padding:12px; } }
+.pum-overlay { position:fixed; top:16px; right:16px; display:flex; flex-direction:column; gap:8px; width:min(360px, calc(100vw - 32px)); pointer-events:none; }
+.pum-overlay-card { pointer-events:auto; background:var(--dsw-alias-bg-layer-1); border:1px solid var(--dsw-alias-border-l2); border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:6px; color:var(--dsw-alias-label-primary); font-size:12px; line-height:1.5; animation:pum-overlay-in 160ms ease-in-out; }
+.pum-overlay-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+.pum-overlay-title { font-weight:600; }
+.pum-overlay-body { color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+@keyframes pum-overlay-in { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:translateY(0); } }
 `
 
     function localeSnapshot(ctx) {
@@ -458,6 +546,225 @@ window.__ModuleLoader__.load({
     function apply(ctx) {
       ctx.effect(() => ctx.locale.register(NS, { zh: DICT.zh, en: DICT.en }), 'plugin-usage-monitor: locale')
       const boundT = ctx.locale.bind(NS)
+
+      const LLM_REASON_KEYS = {
+        no_progress: 'llmReasonNoProgress',
+        idle_burn: 'llmReasonIdleBurn',
+        token_burn: 'llmReasonTokenBurn',
+        stalled: 'llmReasonStalled',
+      }
+      const FEED_STORAGE_KEY = 'pum.llm.feed.v1'
+      const NOTIFY_LEDGER_KEY = 'pum.llm.notify.v1'
+      const memoryStorage = new Map()
+      const noticeState = { items: [], sequence: 0 }
+      const noticeListeners = new Set()
+
+      function readJsonStorage(storageName, key) {
+        try {
+          const raw = window[storageName].getItem(key)
+          if (raw !== null) return JSON.parse(raw)
+        } catch {
+          // Fall back to this window's memory below.
+        }
+        return memoryStorage.get(`${storageName}:${key}`) ?? null
+      }
+
+      function writeJsonStorage(storageName, key, value) {
+        memoryStorage.set(`${storageName}:${key}`, value)
+        try {
+          window[storageName].setItem(key, JSON.stringify(value))
+        } catch {
+          // Private mode or storage denial: keep the in-memory copy.
+        }
+      }
+
+      function readNotificationPermission() {
+        if (typeof window === 'undefined' || typeof window.Notification !== 'function') return 'unsupported'
+        try {
+          const permission = window.Notification.permission
+          return permission === 'granted' || permission === 'denied' ? permission : 'default'
+        } catch {
+          return 'unsupported'
+        }
+      }
+
+      function showDesktopNotification(title, body) {
+        if (readNotificationPermission() !== 'granted') return false
+        try {
+          const notification = new window.Notification(title, { body })
+          notification.onclick = () => {
+            try {
+              window.focus()
+              notification.close()
+            } catch {
+              // Best effort only.
+            }
+          }
+          return true
+        } catch {
+          return false
+        }
+      }
+
+      function desktopNotified(feedId, latestId) {
+        const ledger = readJsonStorage('localStorage', NOTIFY_LEDGER_KEY)
+        return ledger !== null && ledger.feedId === feedId
+          && Number.isSafeInteger(ledger.after) && ledger.after >= latestId
+      }
+
+      async function notifyDesktopOnce(feedId, latestId, title, body) {
+        if (readNotificationPermission() !== 'granted') return
+        const deliver = async () => {
+          if (desktopNotified(feedId, latestId)) return
+          if (showDesktopNotification(title, body)) {
+            writeJsonStorage('localStorage', NOTIFY_LEDGER_KEY, { feedId, after: latestId })
+          }
+        }
+        try {
+          if (typeof window.navigator?.locks?.request === 'function') {
+            await window.navigator.locks.request(`pum-llm-notify-${feedId}`, deliver)
+          } else {
+            await deliver()
+          }
+        } catch {
+          // Notifications are best-effort; the in-app notice is already shown.
+        }
+      }
+
+      function llmReasonsText(reasons, t) {
+        if (!Array.isArray(reasons)) return ''
+        return reasons.map(reason => {
+          const key = LLM_REASON_KEYS[reason]
+          return key === undefined ? String(reason) : t(key)
+        }).join(' · ')
+      }
+
+      function llmAlertSummary(alert, t) {
+        const session = typeof alert.sessionLabel === 'string' && alert.sessionLabel.length > 0
+          ? alert.sessionLabel
+          : (typeof alert.sessionId === 'string' ? `${alert.sessionId.slice(0, 8)}…` : '')
+        const parts = []
+        if (session.length > 0) parts.push(session)
+        const reasons = llmReasonsText(alert.reasons, t)
+        if (reasons.length > 0) parts.push(reasons)
+        parts.push(`${alert.attempts ?? 0} ${t('llmCallsWord')}`)
+        parts.push(`${alert.totalTokens ?? 0} ${t('llmTokensWord')}`)
+        if (alert.partialUsage) parts.push(t('llmUsagePartial'))
+        return parts.join(' · ')
+      }
+
+      function addNotice(title, body) {
+        noticeState.sequence += 1
+        noticeState.items = [{ id: noticeState.sequence, title, body }, ...noticeState.items].slice(0, 3)
+        for (const listener of noticeListeners) listener()
+      }
+
+      function dismissNotice(id) {
+        noticeState.items = noticeState.items.filter(item => item.id !== id)
+        for (const listener of noticeListeners) listener()
+      }
+
+      function subscribeNotices(listener) {
+        noticeListeners.add(listener)
+        return () => noticeListeners.delete(listener)
+      }
+
+      function LlmOverlay() {
+        useLocaleRevision(ctx)
+        const [items, setItems] = useState(() => noticeState.items)
+        useEffect(() => subscribeNotices(() => setItems(noticeState.items)), [])
+        useEffect(() => {
+          if (items.length === 0) return undefined
+          const timers = items.map(item => setTimeout(() => dismissNotice(item.id), 20000))
+          return () => {
+            for (const timer of timers) clearTimeout(timer)
+          }
+        }, [items])
+        if (items.length === 0) return null
+        return h('div', { className: 'pum-overlay', 'aria-live': 'polite' },
+          h('style', { key: 'style' }, CSS),
+          items.map(item => h('div', { className: 'pum-overlay-card', key: item.id, role: 'status' },
+            h('div', { className: 'pum-overlay-head' },
+              h('div', { className: 'pum-overlay-title' }, item.title),
+              h('button', {
+                type: 'button',
+                className: 'pum-toggle',
+                onClick: () => dismissNotice(item.id),
+              }, boundT('llmDismiss')),
+            ),
+            h('div', { className: 'pum-overlay-body' }, item.body),
+          )),
+        )
+      }
+
+      ctx.effect(() => {
+        let stopped = false
+        let timer = null
+        let controller = null
+        async function poll() {
+          if (stopped) return
+          controller = new AbortController()
+          let timedOut = false
+          const timeout = setTimeout(() => {
+            timedOut = true
+            controller?.abort()
+          }, 15000)
+          try {
+            const stored = readJsonStorage('sessionStorage', FEED_STORAGE_KEY)
+            const url = new URL('__plugin-usage/llm/feed', document.baseURI)
+            if (stored !== null && typeof stored.feedId === 'string' && Number.isSafeInteger(stored.after)) {
+              url.searchParams.set('feedId', stored.feedId)
+              url.searchParams.set('after', String(stored.after))
+            }
+            const response = await fetch(url.toString(), {
+              credentials: 'same-origin',
+              headers: { accept: 'application/json' },
+              signal: controller.signal,
+            })
+            if (!response.ok) return
+            const payload = await response.json()
+            if (stopped || typeof payload?.feedId !== 'string' || !Number.isSafeInteger(payload?.latestAlertId)) return
+            const feedId = payload.feedId
+            const latestId = Math.max(0, payload.latestAlertId)
+            const baseline = stored === null
+              || stored.feedId !== feedId
+              || !Number.isSafeInteger(stored.after)
+            if (baseline) {
+              writeJsonStorage('sessionStorage', FEED_STORAGE_KEY, { feedId, after: latestId })
+              return
+            }
+            const alerts = Array.isArray(payload.alerts) ? payload.alerts : []
+            const newCount = Number.isSafeInteger(payload.newCount) ? payload.newCount : alerts.length
+            if (newCount === 0) {
+              if (latestId !== stored.after) {
+                writeJsonStorage('sessionStorage', FEED_STORAGE_KEY, { feedId, after: latestId })
+              }
+              return
+            }
+            const t = boundT
+            const title = t('llmAlertTitle')
+            const body = newCount > 1 || alerts.length > 1
+              ? `${newCount} ${t('llmAlertCoalesced')} · ${t('llmOpenUsage')}`
+              : llmAlertSummary(alerts[0] ?? {}, t)
+            addNotice(title, body)
+            await notifyDesktopOnce(feedId, latestId, title, body)
+            writeJsonStorage('sessionStorage', FEED_STORAGE_KEY, { feedId, after: latestId })
+          } catch (error) {
+            if (error?.name === 'AbortError' && (stopped || timedOut)) return
+            // Keep the cursor and retry on the next interval.
+          } finally {
+            clearTimeout(timeout)
+            controller = null
+            if (!stopped) timer = setTimeout(() => { void poll() }, 5000)
+          }
+        }
+        timer = setTimeout(() => { void poll() }, 1000)
+        return () => {
+          stopped = true
+          if (timer !== null) clearTimeout(timer)
+          controller?.abort()
+        }
+      }, 'plugin-usage-monitor: llm alert poller')
 
       function badge(label, tone) {
         return h('span', { className: `pum-badge pum-badge-${tone}` }, label)
@@ -991,6 +1298,12 @@ window.__ModuleLoader__.load({
         label: () => boundT('tab'),
         locale: NS,
       }, UsageTab))
+      ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+        name: 'shell.overlay',
+        id: 'plugin-usage-llm-alerts',
+        order: 80,
+        locale: NS,
+      }, LlmOverlay))
     }
 
     return {
