@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Plugin usage monitor",
+    "description": "Monitors which installed plugins are used and flags repeated failures, identical-call loops, slow tools, and plugin load errors. Adds a Usage tab to Plugins. Statistics start when the monitor is first enabled; tool-to-plugin attribution is inferred from package sources and can be overridden in config. Auto-braking pauses only the affected tool in the current Session, never other Sessions or plugins."
+  }
+}
