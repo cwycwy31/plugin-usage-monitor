@@ -55,6 +55,7 @@ function emptyInventory() {
     summary: { ...EMPTY_SUMMARY },
     llmCandidates: [],
     usageLeaderboard: [],
+    featureOverlaps: [],
   }
 }
 
@@ -158,6 +159,7 @@ export async function apply(ctx, rawConfig = {}) {
       plugins: inventory.plugins,
       unattributedTools: inventory.unattributedTools,
       usageLeaderboard: Array.isArray(inventory.usageLeaderboard) ? inventory.usageLeaderboard : [],
+      featureOverlaps: Array.isArray(inventory.featureOverlaps) ? inventory.featureOverlaps : [],
       activeBrakes: brakes,
       alerts: state.alerts.slice(0, 50),
       llm: {
@@ -263,6 +265,7 @@ export async function apply(ctx, rawConfig = {}) {
       summary: views.summary,
       llmCandidates,
       usageLeaderboard: views.usageLeaderboard ?? [],
+      featureOverlaps: views.featureOverlaps ?? [],
     }
   }
 

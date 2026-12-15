@@ -11,6 +11,7 @@ Install this bundle in the current profile, reload the page, then open **Plugins
 - an **What is wrong** block on flagged cards that names the exact cause: version requirement vs current DSH, the failed plugin row and its error, or the affected tool with its error rate / slow-call threshold;
 - a **Copy issue for AI to fix** button on cards with an **What is wrong** block that copies the plugin name/version, status, issue details, diagnostics, tool health, and the suggested next step;
 - an **Ignore** button on suspicious cards that removes the plugin's suspicious marker and drops it from the suspicious count; ignored cards stay under **All** with an **Unignore** button;
+- a **Feature overlap** section that groups installed plugins whose names, descriptions, or tools suggest the same kind of capability; the summary shows the group count;
 - **Expand** / **Collapse** controls for tool lists (lists over six tools start collapsed), and an **Enable** / **Disable** button plus an **Open plugin page** button on every card, plus a short next-step hint for unused, failed, incompatible, and suspicious bundles;
 - a collapsible list of tools that could not be attributed to a profile bundle;
 - tools currently paused by the monitor, with a **Resume** control;
@@ -27,6 +28,10 @@ The **Enable** / **Disable** button on a card calls DSH's plugin manager for tha
 Cards with a **What is wrong** block also show **Copy issue for AI to fix**. The copied report is built from the same monitoring metadata: plugin name and version, enabled/status/verdict, the localized issue details, diagnostics, plugin rows, tool health counters, and the suggested next step. It does not read or copy prompt, response, or tool-argument/result text, and copying does not disable the plugin or change configuration. A failed copy is reported in the tab banner.
 
 Suspicious cards also have **Ignore**. Ignoring removes the plugin's suspicious badge and **What is wrong** block, excludes it from the **Suspicious** filter and summary count, and persists the plugin name in state. The card stays in **All** with an **Ignored** badge and **Unignore** action. Ignoring does not disable the plugin, does not change its tool statistics, and does not turn off tool brakes, tool alerts, or model-call monitoring.
+
+## Feature overlap detection
+
+The **Feature overlap** section groups installed profile plugins whose names, descriptions, or tools match the same capability. Current categories are remote access, multi-agent teams, desktop automation, vision, image generation, and plugin marketplaces. A group appears only when at least two installed plugins match; the summary stat counts groups. The match is a keyword/category heuristic based on plugin metadata and tools, not a guarantee: similar-looking plugins can be missed and adjacent plugins can be grouped. Nothing is disabled automatically; use the plugin cards to confirm.
 
 ## Plugin usage leaderboard
 

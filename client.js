@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
         summaryEnabled: '已启用 / 已安装',
         summaryUnused: '未使用候选',
         summarySuspicious: '疑似异常',
+        summaryOverlaps: '功能重合',
         summaryUnknown: '归属未识别',
         summaryNoTools: '无工具可观测',
         summaryBrakes: '刹车中',
@@ -189,6 +190,14 @@ window.__ModuleLoader__.load({
         usageLeaderboardHint: '按已归属到插件的工具调用次数排序，前 10 名；工具归属为源码推断，未归属调用不计入。',
         usageLeaderboardEmpty: '还没有已归属到插件的工具调用记录。',
         usageLeaderboardTimes: '次',
+        overlapTitle: '功能重合',
+        overlapHint: '根据已安装插件的名称、说明和工具推断可能的功能重合；只提示，不会停用插件。',
+        overlapRemoteAccess: '远程访问',
+        overlapAgentTeams: '多智能体团队',
+        overlapDesktopAutomation: '桌面控制/自动化',
+        overlapVision: '视觉/识图',
+        overlapImageGeneration: '图片生成',
+        overlapPluginMarket: '插件市场',
         llmDisableConfirm: '确认停用这个候选插件？它只是候选，停用会影响正在使用它的会话。',
         llmConfirmDisable: '确认停用',
         llmCancel: '取消',
@@ -222,6 +231,7 @@ window.__ModuleLoader__.load({
         summaryEnabled: 'Enabled / installed',
         summaryUnused: 'Unused candidates',
         summarySuspicious: 'Suspicious',
+        summaryOverlaps: 'Feature overlaps',
         summaryUnknown: 'Ownership unresolved',
         summaryNoTools: 'No observable tools',
         summaryBrakes: 'Paused',
@@ -390,6 +400,14 @@ window.__ModuleLoader__.load({
         usageLeaderboardHint: 'Top 10 plugins by attributed tool-call count; ownership is inferred and unattributed calls are excluded.',
         usageLeaderboardEmpty: 'No attributed plugin tool calls recorded yet.',
         usageLeaderboardTimes: 'calls',
+        overlapTitle: 'Feature overlap',
+        overlapHint: 'Possible overlaps inferred from installed plugin names, descriptions, and tools; informational only and does not disable plugins.',
+        overlapRemoteAccess: 'Remote access',
+        overlapAgentTeams: 'Multi-agent teams',
+        overlapDesktopAutomation: 'Desktop automation',
+        overlapVision: 'Vision',
+        overlapImageGeneration: 'Image generation',
+        overlapPluginMarket: 'Plugin marketplace',
         llmDisableConfirm: 'Disable this candidate plugin? It is only a candidate and disabling it affects sessions using it.',
         llmConfirmDisable: 'Disable',
         llmCancel: 'Cancel',
@@ -558,6 +576,11 @@ window.__ModuleLoader__.load({
 .pum-usage-leaderboard-title { color:var(--dsw-alias-label-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .pum-usage-leaderboard-name { font-size:11px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
 .pum-usage-leaderboard-count { flex:none; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
+.pum-overlap-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; }
+.pum-overlap-row { display:flex; align-items:baseline; gap:10px; padding:6px 0; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px; }
+.pum-overlap-row:first-child { border-top:0; }
+.pum-overlap-label { flex:none; color:var(--dsw-alias-label-primary); font-weight:600; }
+.pum-overlap-members { color:var(--dsw-alias-label-secondary); line-height:1.5; overflow-wrap:anywhere; }
 .pum-llm-pauses { display:flex; flex-direction:column; gap:6px; }
 .pum-llm-pause { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:6px 0; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px; }
 .pum-llm-pause:first-child { border-top:0; }
@@ -1127,6 +1150,7 @@ window.__ModuleLoader__.load({
         const data = overview.data
         const plugins = Array.isArray(data?.plugins) ? data.plugins : []
         const summary = data?.summary ?? { bundles: 0, enabled: 0, failed: 0, unused: 0, suspicious: 0, unknown: 0, noTools: 0 }
+        const featureOverlaps = Array.isArray(data?.featureOverlaps) ? data.featureOverlaps : []
         const alerts = Array.isArray(data?.alerts) ? data.alerts : []
         const brakes = Array.isArray(data?.activeBrakes) ? data.activeBrakes : []
         const unattributedTools = Array.isArray(data?.unattributedTools) ? data.unattributedTools : []
@@ -1896,6 +1920,33 @@ window.__ModuleLoader__.load({
           )
         }
 
+        function renderFeatureOverlapSection() {
+          if (featureOverlaps.length === 0) return null
+          const labels = {
+            'remote-access': 'overlapRemoteAccess',
+            'agent-teams': 'overlapAgentTeams',
+            'desktop-automation': 'overlapDesktopAutomation',
+            'vision': 'overlapVision',
+            'image-generation': 'overlapImageGeneration',
+            'plugin-market': 'overlapPluginMarket',
+          }
+          return h('section', { className: 'pum-section pum-overlap-section' },
+            h('div', { className: 'pum-section-head' },
+              h('h3', { className: 'pum-section-title' }, t('overlapTitle')),
+              h('span', { className: 'pum-section-hint' }, t('overlapHint')),
+            ),
+            h('ul', { className: 'pum-overlap-list' }, featureOverlaps.map(group => h('li', {
+              className: 'pum-overlap-row',
+              key: group.id,
+            },
+              h('span', { className: 'pum-overlap-label' }, labels[group.id] ? t(labels[group.id]) : group.id),
+              h('span', { className: 'pum-overlap-members' }, (Array.isArray(group.plugins) ? group.plugins : [])
+                .map(plugin => plugin.title || plugin.name)
+                .join(' · ')),
+            ))),
+          )
+        }
+
         const header = h('div', { className: 'pum-toolbar' },
           h('div', { className: 'pum-heading' },
             h('h2', { className: 'pum-title' }, t('title')),
@@ -1926,6 +1977,7 @@ window.__ModuleLoader__.load({
           { key: 'enabled', label: t('summaryEnabled'), value: `${summary.enabled ?? 0} / ${summary.bundles ?? 0}`, tone: '' },
           { key: 'unused', label: t('summaryUnused'), value: String(summary.unused ?? 0), tone: (summary.unused ?? 0) > 0 ? ' pum-stat-warn' : '', filter: 'unused' },
           { key: 'suspicious', label: t('summarySuspicious'), value: String(summary.suspicious ?? 0), tone: (summary.suspicious ?? 0) > 0 ? ' pum-stat-error' : '', filter: 'suspicious' },
+          { key: 'overlaps', label: t('summaryOverlaps'), value: String(featureOverlaps.length), tone: featureOverlaps.length > 0 ? ' pum-stat-warn' : '' },
           { key: 'noTools', label: t('summaryNoTools'), value: String(summary.noTools ?? 0), tone: '', filter: 'no_tools' },
           { key: 'unknown', label: t('summaryUnknown'), value: String(summary.unknown ?? 0), tone: (summary.unknown ?? 0) > 0 ? ' pum-stat-warn' : '', filter: 'unknown' },
           { key: 'brakes', label: t('summaryBrakes'), value: String(brakes.length), tone: brakes.length > 0 ? ' pum-stat-warn' : '' },
@@ -1977,6 +2029,7 @@ window.__ModuleLoader__.load({
               : h('div', { className: `pum-stat${stat.tone}`, key: stat.key }, inner)
           })),
           renderLlmSection(),
+          renderFeatureOverlapSection(),
           renderUsageLeaderboard(),
           plugins.length > 0 ? h('div', { className: 'pum-filters', role: 'group', 'aria-label': t('filtersLabel') }, filters.map(([value, label]) => h('button', {
             type: 'button',

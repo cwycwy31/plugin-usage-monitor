@@ -331,3 +331,20 @@ test('ignored suspicious plugins are excluded from the suspicious summary count'
   assert.equal(viewOf(ignored, '@test/a').ignored, true)
   assert.equal(ignored.summary.suspicious, 0)
 })
+
+test('plugin views include detected feature overlap groups', () => {
+  const result = buildPluginViews({
+    bundles: [makeBundle('dsh-image-gen'), makeBundle('dsh-game-material-master')],
+    plugins: [],
+    owners: {},
+    toolNames: [],
+    state: createState(1),
+    config,
+    now: 1,
+  })
+  assert.deepEqual(result.featureOverlaps.map(group => group.id), ['image-generation'])
+  assert.deepEqual(result.featureOverlaps[0].plugins.map(plugin => plugin.name), [
+    'dsh-image-gen',
+    'dsh-game-material-master',
+  ])
+})
