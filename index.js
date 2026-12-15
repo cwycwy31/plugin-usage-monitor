@@ -7,6 +7,7 @@ import { Monitor, brakeDenialMessage } from './lib/monitor.js'
 import { LlmWatch, wrapLlmStream, isLlmProgressEvent, agentRunning } from './lib/llm-watch.js'
 import { mergeToolOwners, scanPackageTools } from './lib/ownership.js'
 import { buildPluginViews } from './lib/views.js'
+import { translatePluginDescriptions } from './lib/translate-plugin-descriptions.js'
 import {
   createOverviewHandler,
   createResumeHandler,
@@ -240,6 +241,7 @@ export async function apply(ctx, rawConfig = {}) {
       const capability = toolCapability.get(bundle.name)
       return typeof capability === 'boolean' ? { ...bundle, toolCapable: capability } : bundle
     })
+    await translatePluginDescriptions({ bundles: capableBundles, translator: ctx.get('translator') })
     const views = buildPluginViews({
       bundles: capableBundles,
       plugins: livePlugins,
