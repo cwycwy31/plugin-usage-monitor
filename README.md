@@ -29,6 +29,8 @@ Cards with a **What is wrong** block also show **Copy issue for AI to fix**. The
 
 The **Plugin usage leaderboard** ranks up to 10 profile-installed plugins by total attributed tool-call count. Counts are cumulative over retained statistics, include tool calls only (not UI activity or LLM requests), and hide plugins with zero calls. Tool ownership comes from the same source-scan inference as the plugin cards, so calls that cannot be attributed are excluded. The section sits below Model calls and above the plugin filters.
 
+Plugin cards show a short Chinese description. Installed profile bundles that ship English-only descriptions use a built-in Chinese summary; an English-only description without a summary is shown as “暂无中文说明。” Package names and titles are left as-is. This affects the Usage cards only; DSH's own plugin list still uses each plugin's own metadata.
+
 ## Model-call watchdog
 
 The watchdog observes DSH's `llm/stream` boundary, so it sees streaming model requests (including calls made inside a plugin that stay on DSH's model path), not just tool calls. For each session it keeps a rolling window, default 5 minutes, and creates a session-level alert when:

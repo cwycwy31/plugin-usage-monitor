@@ -288,3 +288,22 @@ test('usage leaderboard ranks plugins by attributed tool calls and skips zero-ca
     { name: '@test/b', title: '@test/b', calls: 1 },
   ])
 })
+
+test('plugin card descriptions are Chinese, with a Chinese fallback for English-only entries', () => {
+  const result = buildPluginViews({
+    bundles: [
+      makeBundle('dsh-image-gen', { description: 'Bring ChatGPT-like image generation to DeepSeek Harness.' }),
+      makeBundle('@test/english', { description: 'A plugin described only in English.' }),
+      makeBundle('@test/chinese', { description: '本来就有中文说明' }),
+    ],
+    plugins: [],
+    owners: {},
+    toolNames: [],
+    state: createState(1),
+    config,
+    now: 1,
+  })
+  assert.match(viewOf(result, 'dsh-image-gen').description, /图片生成/)
+  assert.equal(viewOf(result, '@test/english').description, '暂无中文说明。')
+  assert.equal(viewOf(result, '@test/chinese').description, '本来就有中文说明')
+})
