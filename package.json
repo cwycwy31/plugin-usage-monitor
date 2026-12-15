@@ -2,7 +2,7 @@
   "name": "@local/plugin-usage-monitor",
   "version": "1.0.0",
   "private": true,
-  "description": "Monitor DSH plugin usage, detect suspicious loops, and pause a failing tool in one session.",
+  "description": "See how often each plugin is used, what is slow or failing, and check model-call token anomalies under Plugins; copy an issue for AI to investigate.",
   "type": "module",
   "main": "index.js",
   "exports": {
