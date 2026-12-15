@@ -351,7 +351,12 @@ The existing tool summary, filters, plugin cards, and alert list stay in place.
   can include cached prompt tokens, and live reload produced `token_burn` alerts on heavy sessions.
   The defaults remain first-pass values; thresholds stay configurable and Auto-pause is off by
   default.
-- Alert rows render a cause line, a fix line, and a Resolve action. Resolve calls a new
-  authenticated `POST /__plugin-usage/llm/pause`, adding an idempotent sticky pause for a known
-  or alerted session even while Auto-pause is off; Resume keeps its existing route and settles
-  runtime state.
+- Alert rows render a cause line, an inferred origin line, a fix line, and a
+  `一键复制问题交给ai去解决` (copy issue for AI) action. Copy is client-side clipboard work: the
+  report carries alert metadata, cause, origin, thresholds, candidate plugins, and suggested
+  investigation, and does not pause calls or change config. The origin line uses request `purpose`
+  when present, otherwise a deep-frozen unlabelled request is marked as an inferred session
+  agent-loop call. Candidate source plugins are enabled profile bundles whose source matches model
+  API usage; they are explicitly inferred rather than runtime attribution. The section offers
+  **Open plugin page** and **Disable** (inline confirmation) for candidates, and no manual pause
+  route.

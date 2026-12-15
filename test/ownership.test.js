@@ -112,6 +112,30 @@ test('scanPackageTools reports truncation when a file or total byte limit is hit
   }
 })
 
+test('scanPackageTools flags model API usage', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pum-llm-'))
+  try {
+    await mkdir(join(dir, 'src'), { recursive: true })
+    await writeFile(join(dir, 'src', 'caller.js'), 'export async function* run(ctx, options) { yield* ctx.llm.stream(options) }')
+    const result = await scanPackageTools(dir, new Set())
+    assert.equal(result.usesLlm, true)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('scanPackageTools ignores model API text in comments', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pum-llm-comment-'))
+  try {
+    await mkdir(join(dir, 'src'), { recursive: true })
+    await writeFile(join(dir, 'src', 'notes.js'), '// ctx.llm.stream(options)\n/* llm.stream(copy) */')
+    const result = await scanPackageTools(dir, new Set())
+    assert.equal(result.usesLlm, false)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('mergeToolOwners drops ambiguous names and applies overrides', () => {
   const merged = mergeToolOwners(new Map([
     ['bundle-a', ['alpha', 'shared']],

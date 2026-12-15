@@ -7,7 +7,6 @@ import {
   createLlmFeedHandler,
   createLlmSettingsHandler,
   createLlmResumeHandler,
-  createLlmPauseHandler,
 } from '../lib/http.js'
 
 function mockRequest(method, body, url = '/') {
@@ -240,37 +239,4 @@ test('llm resume reports a failure without a stack', async () => {
   assert.equal(res.statusCode, 500)
   assert.deepEqual(res.json, { ok: false, error: 'llm_resume_failed' })
   assert.equal(res.body.includes('resume stack'), false)
-})
-
-test('llm pause validates input, returns 404 for an unknown session, and 200 when paused', async () => {
-  for (const [method, body, status] of [
-    ['GET', undefined, 405],
-    ['POST', '{ broken', 400],
-    ['POST', {}, 400],
-    ['POST', { sessionId: '' }, 400],
-  ]) {
-    const res = mockResponse()
-    await createLlmPauseHandler(async () => true)(mockRequest(method, body), res)
-    assert.equal(res.statusCode, status)
-  }
-  const missing = mockResponse()
-  await createLlmPauseHandler(async () => false)(mockRequest('POST', { sessionId: 's1' }), missing)
-  assert.equal(missing.statusCode, 404)
-  assert.deepEqual(missing.json, { ok: false, error: 'llm_session_not_found' })
-
-  let seen
-  const ok = mockResponse()
-  await createLlmPauseHandler(async sessionId => { seen = sessionId; return true })(mockRequest('POST', { sessionId: 's1' }), ok)
-  assert.equal(ok.statusCode, 200)
-  assert.deepEqual(ok.json, { ok: true })
-  assert.equal(seen, 's1')
-})
-
-test('llm pause reports a failure without a stack', async () => {
-  const handler = createLlmPauseHandler(async () => { throw new Error('pause stack') })
-  const res = mockResponse()
-  await handler(mockRequest('POST', { sessionId: 's1' }), res)
-  assert.equal(res.statusCode, 500)
-  assert.deepEqual(res.json, { ok: false, error: 'llm_pause_failed' })
-  assert.equal(res.body.includes('pause stack'), false)
 })

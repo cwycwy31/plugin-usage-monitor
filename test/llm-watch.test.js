@@ -252,23 +252,6 @@ test('switching auto-pause off clears pauses', () => {
   assert.equal(state.llm.preferences.autoPause, false)
 })
 
-test('pauseSession manually pauses a known session and copies the latest alert reasons', () => {
-  const { watch, state } = setup(quiet({ idleCalls: 1 }))
-  const first = request(watch)
-  watch.endRequest(first)
-  const alert = state.llm.alerts[0]
-  assert.ok(alert)
-  assert.equal(watch.pauseSession('s1'), true)
-  const pause = state.llm.pauses[0]
-  assert.equal(pause.sessionId, 's1')
-  assert.equal(pause.alertId, alert.id)
-  assert.deepEqual(pause.reasons, alert.reasons)
-  assert.equal(watch.pauseSession('s1'), true)
-  assert.equal(state.llm.pauses.length, 1)
-  assert.equal(watch.pauseSession('missing'), false)
-  assert.equal(state.llm.preferences.autoPause, false)
-})
-
 test('feed baselines, returns newer alerts with labels, and ignores a different feed', () => {
   const { watch, state } = setup(quiet())
   state.llm.feedId = 'feed-a'
@@ -367,6 +350,30 @@ test('agentRunning reads the runtime status and defaults unknown agents to not r
   assert.equal(agentRunning({ status: 'idle' }), false)
   assert.equal(agentRunning({}), false)
   assert.equal(agentRunning(undefined), false)
+})
+
+test('a frozen unlabelled request is marked as an inferred agent-loop call', async () => {
+  const { watch, state } = setup(quiet({ idleCalls: 1 }))
+  const options = Object.freeze({ sessionId: 's1', provider: 'deepseek', model: 'chat' })
+  await drain(wrapLlmStream(watch)(options, async function* () {
+    yield { type: 'finish', reason: { kind: 'stop' } }
+  }))
+  assert.equal(state.llm.alerts[0].agentLoopCalls, 1)
+})
+
+test('a purpose-labelled request is not counted as an inferred agent-loop call', async () => {
+  const { watch, state } = setup(quiet({ idleCalls: 1 }))
+  const options = Object.freeze({
+    sessionId: 's1',
+    provider: 'deepseek',
+    model: 'chat',
+    purpose: 'compaction',
+  })
+  await drain(wrapLlmStream(watch)(options, async function* () {
+    yield { type: 'finish', reason: { kind: 'stop' } }
+  }))
+  assert.equal(state.llm.alerts[0].agentLoopCalls, 0)
+  assert.deepEqual(state.llm.alerts[0].purposes, ['compaction'])
 })
 
 test('the stream wrapper passes original chunks and records usage', async () => {

@@ -14,9 +14,8 @@ import {
   createLlmFeedHandler,
   createLlmSettingsHandler,
   createLlmResumeHandler,
-  createLlmPauseHandler,
 } from './lib/http.js'
-import { buildInventoryBundles, bundleScanPackageNames } from './lib/inventory.js'
+import { buildInventoryBundles, bundleScanPackageNames, selectLlmCandidates } from './lib/inventory.js'
 import { RefreshCoalescer } from './lib/refresh.js'
 
 export const name = 'plugin-usage-monitor'
@@ -48,7 +47,7 @@ function packageDirectory(profileDir, packageName) {
 }
 
 function emptyInventory() {
-  return { plugins: [], unattributedTools: [], summary: { ...EMPTY_SUMMARY } }
+  return { plugins: [], unattributedTools: [], summary: { ...EMPTY_SUMMARY }, llmCandidates: [] }
 }
 
 export async function apply(ctx, rawConfig = {}) {
@@ -143,6 +142,7 @@ export async function apply(ctx, rawConfig = {}) {
       ...brake,
       sessionLabel: sessionLabel(brake.sessionId),
     }))
+    const llm = llmWatch.overview({ sessionLabel, available: llmAvailable, enabled: config.llmWatch.enabled })
     return {
       generatedAt: Date.now(),
       startedAt: state.startedAt,
@@ -150,7 +150,10 @@ export async function apply(ctx, rawConfig = {}) {
       unattributedTools: inventory.unattributedTools,
       activeBrakes: brakes,
       alerts: state.alerts.slice(0, 50),
-      llm: llmWatch.overview({ sessionLabel, available: llmAvailable, enabled: config.llmWatch.enabled }),
+      llm: {
+        ...llm,
+        candidates: Array.isArray(inventory.llmCandidates) ? inventory.llmCandidates : [],
+      },
       summary: inventory.summary,
       config: {
         autoBrake: { ...config.autoBrake },
@@ -190,6 +193,7 @@ export async function apply(ctx, rawConfig = {}) {
     })
     const scanned = []
     const toolCapability = new Map()
+    const llmCandidateNames = new Set()
     const scanCache = new Map()
     const scanDirectory = directory => {
       if (!scanCache.has(directory)) {
@@ -203,6 +207,7 @@ export async function apply(ctx, rawConfig = {}) {
     await Promise.all(bundles.map(async bundle => {
       const found = new Set()
       let hasRegistration = false
+      let usesLlm = false
       let foundDirectory = false
       const rootDirectory = packageDirectory(profileDir, bundle.name)
       for (const packageName of bundleScanPackageNames(bundle, livePlugins)) {
@@ -215,10 +220,12 @@ export async function apply(ctx, rawConfig = {}) {
         const result = await scanDirectory(directory)
         if (result === null) continue
         if (result.hasRegistration) hasRegistration = true
+        if (result.usesLlm) usesLlm = true
         for (const tool of result.tools) found.add(tool)
       }
       if (found.size > 0) scanned.push([bundle.name, [...found].sort()])
       toolCapability.set(bundle.name, foundDirectory ? (hasRegistration || found.size > 0) : undefined)
+      if (usesLlm) llmCandidateNames.add(bundle.name)
     }))
     const { owners } = mergeToolOwners(scanned, config.toolOwners)
     const capableBundles = bundles.map(bundle => {
@@ -234,10 +241,15 @@ export async function apply(ctx, rawConfig = {}) {
       config,
       now: Date.now(),
     })
+    const llmCandidates = selectLlmCandidates(views.plugins, llmCandidateNames, {
+      exclude: ['plugin-usage-monitor', '@local/plugin-usage-monitor'],
+      limit: 12,
+    })
     inventory = {
       plugins: views.plugins,
       unattributedTools: views.unattributedTools,
       summary: views.summary,
+      llmCandidates,
     }
   }
 
@@ -441,16 +453,6 @@ export async function apply(ctx, rawConfig = {}) {
         return resumed
       }),
     }), 'plugin-usage-monitor: llm resume route')
-    ctx.effect(() => webServer.register({
-      kind: 'exact',
-      path: '/__plugin-usage/llm/pause',
-      auth: 'required',
-      handler: createLlmPauseHandler(async sessionId => {
-        const paused = llmWatch.pauseSession(sessionId)
-        if (paused) queueSave()
-        return paused
-      }),
-    }), 'plugin-usage-monitor: llm pause route')
   }
 
   function pruneSignature() {

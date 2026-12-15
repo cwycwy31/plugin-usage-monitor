@@ -151,21 +151,31 @@ window.__ModuleLoader__.load({
         llmResume: '恢复',
         llmResuming: '恢复中…',
         llmResumeFailed: '恢复模型调用失败',
-        llmPauseAction: '去解决',
-        llmSolving: '暂停中…',
-        llmPauseFailed: '暂停该会话失败',
-        llmPausedShort: '已暂停',
+        llmCopyIssueAction: '一键复制问题交给ai去解决',
+        llmCopyHint: '点「一键复制问题交给ai去解决」会复制告警、原因、来源和候选插件，可直接粘贴给 AI；不会暂停会话或修改配置。',
+        llmCopyFailed: '复制失败',
+        llmCopiedShort: '已复制',
         llmCauseLabel: '原因',
+        llmOriginLabel: '来源',
         llmFixLabel: '解决',
+        llmOriginAgentLoop: '会话主循环（推断）',
+        llmOriginPurposePrefix: '用途',
+        llmOriginUnknown: '未标注（可能是会话主循环或插件内部调用）',
+        llmPurposeCompaction: '上下文压缩',
         llmNoProgressDetail: '调用之间没有新的用户消息或工具调用/结果推进',
         llmIdleBurnDetail: '没有运行中的 agent 时仍发起了模型调用',
         llmTokenBurnDetail: '报告的 token 总数达到阈值（可能含缓存）',
         llmStalledDetail: '模型请求超过阈值仍未完成',
-        llmFixNoProgress: '先暂停该会话，检查它卡在哪一步；如果阈值过严，可调高 llmWatch.loopCalls 后恢复。',
-        llmFixIdleBurn: '先暂停该会话，确认空闲时是谁在发起模型调用；确认正常后可调高 llmWatch.idleCalls 后恢复。',
-        llmFixTokenBurn: '先暂停该会话；如果确认是正常长任务，可调高 llmWatch.tokenBudget 或 tokenCalls 后恢复。',
-        llmFixStalled: '先暂停该会话，检查网络或提供方是否卡住，然后恢复重试。',
-        llmSolveHint: '点“去解决”会立即暂停该会话的后续模型调用；恢复入口会出现在上方的“已暂停会话”里。',
+        llmFixNoProgress: '检查会话卡在哪一步；如果阈值过严，可在配置里调高 llmWatch.loopCalls。',
+        llmFixIdleBurn: '检查空闲时是谁在发起模型调用；确认正常后可调高 llmWatch.idleCalls。',
+        llmFixTokenBurn: '如果确认是正常长任务，可调高 llmWatch.tokenBudget 或 tokenCalls；否则先停掉当前任务。',
+        llmFixStalled: '检查网络或提供方是否卡住，排除后重试。',
+        llmCandidatesTitle: '候选来源插件（推断）',
+        llmCandidatesHint: '根据已启用插件的源码是否调用模型 API 推断，不是本告警的确定调用方。停用前请确认。',
+        llmCandidatesEmpty: '未在已启用的 profile 插件源码中发现直接调用模型 API；更可能是会话主循环或内置功能。',
+        llmDisableConfirm: '确认停用这个候选插件？它只是候选，停用会影响正在使用它的会话。',
+        llmConfirmDisable: '确认停用',
+        llmCancel: '取消',
         llmSecondsUnit: '秒',
         llmPaused: '已暂停，等待恢复',
         llmRunning: '运行中',
@@ -326,21 +336,31 @@ window.__ModuleLoader__.load({
         llmResume: 'Resume',
         llmResuming: 'Resuming…',
         llmResumeFailed: 'Could not resume model calls',
-        llmPauseAction: 'Resolve',
-        llmSolving: 'Pausing…',
-        llmPauseFailed: 'Could not pause the session',
-        llmPausedShort: 'Paused',
+        llmCopyIssueAction: 'Copy issue for AI to fix',
+        llmCopyHint: 'Copy issue for AI to fix copies the alert, cause, origin, and candidate plugins. Paste it to an AI; it does not pause the session or change config.',
+        llmCopyFailed: 'Could not copy',
+        llmCopiedShort: 'Copied',
         llmCauseLabel: 'Cause',
+        llmOriginLabel: 'Origin',
         llmFixLabel: 'Fix',
+        llmOriginAgentLoop: 'session agent loop (inferred)',
+        llmOriginPurposePrefix: 'Purpose',
+        llmOriginUnknown: 'unmarked (could be the session agent loop or an internal plugin call)',
+        llmPurposeCompaction: 'context compaction',
         llmNoProgressDetail: 'no new user message or tool call/result between calls',
         llmIdleBurnDetail: 'model calls while no agent was running',
         llmTokenBurnDetail: 'reported tokens reached the threshold (may include cache)',
         llmStalledDetail: 'model request stayed open past the stall threshold',
-        llmFixNoProgress: 'Pause the session and find where it stalled; if the threshold is too strict, raise llmWatch.loopCalls, then Resume.',
-        llmFixIdleBurn: 'Pause the session and check what makes model calls while idle; if that is expected, raise llmWatch.idleCalls, then Resume.',
-        llmFixTokenBurn: 'Pause the session; if this is a legitimate long task, raise llmWatch.tokenBudget or tokenCalls, then Resume.',
-        llmFixStalled: 'Pause the session, check whether the network or provider is stuck, then Resume.',
-        llmSolveHint: 'Resolve immediately pauses later model calls in that session; Resume will appear under Paused sessions above.',
+        llmFixNoProgress: 'Find where the session stalled; if the threshold is too strict, raise llmWatch.loopCalls.',
+        llmFixIdleBurn: 'Check what makes model calls while idle; if that is expected, raise llmWatch.idleCalls.',
+        llmFixTokenBurn: 'If this is a legitimate long task, raise llmWatch.tokenBudget or tokenCalls; otherwise stop the current task.',
+        llmFixStalled: 'Check whether the network or provider is stuck, then retry.',
+        llmCandidatesTitle: 'Candidate source plugins (inferred)',
+        llmCandidatesHint: 'Inferred from whether an enabled plugin source calls a model API; this is not a confirmed caller for this alert. Confirm before disabling.',
+        llmCandidatesEmpty: 'No enabled profile plugin source directly calls a model API; the source is more likely the session agent loop or a built-in feature.',
+        llmDisableConfirm: 'Disable this candidate plugin? It is only a candidate and disabling it affects sessions using it.',
+        llmConfirmDisable: 'Disable',
+        llmCancel: 'Cancel',
         llmSecondsUnit: 's',
         llmPaused: 'Paused until resumed',
         llmRunning: 'Running',
@@ -478,9 +498,20 @@ window.__ModuleLoader__.load({
 .pum-llm-alert-reason { color:var(--dsw-alias-state-error-primary); }
 .pum-llm-alert-meta { color:var(--dsw-alias-label-secondary); }
 .pum-llm-alert-session { font-weight:500; overflow-wrap:anywhere; }
-.pum-llm-alert-action { margin-left:auto; }
+.pum-llm-alert-action { margin-left:auto; max-width:100%; white-space:normal; text-align:left; }
 .pum-llm-alert-detail { flex-basis:100%; display:flex; align-items:flex-start; gap:6px; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:1.45; }
 .pum-llm-alert-label { flex:none; color:var(--dsw-alias-label-primary); font-weight:500; }
+.pum-llm-candidates { display:flex; flex-direction:column; gap:6px; padding-top:4px; }
+.pum-llm-candidate-head { display:flex; flex-direction:column; gap:2px; }
+.pum-llm-candidates-title { margin:0; font-size:12px; font-weight:600; color:var(--dsw-alias-label-primary); }
+.pum-llm-candidate-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; }
+.pum-llm-candidate { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:5px 0; border-top:1px solid var(--dsw-alias-border-l1); }
+.pum-llm-candidate:first-child { border-top:0; }
+.pum-llm-candidate-main { display:flex; flex-direction:column; gap:1px; min-width:0; }
+.pum-llm-candidate-title { font-size:12px; color:var(--dsw-alias-label-primary); }
+.pum-llm-candidate-name { font-size:11px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
+.pum-llm-candidate-actions { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.pum-llm-candidate-confirm { flex-basis:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; color:var(--dsw-alias-label-secondary); font-size:12px; padding-top:4px; }
 .pum-llm-pauses { display:flex; flex-direction:column; gap:6px; }
 .pum-llm-pause { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:6px 0; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px; }
 .pum-llm-pause:first-child { border-top:0; }
@@ -610,6 +641,9 @@ window.__ModuleLoader__.load({
         token_burn: 'llmReasonTokenBurn',
         stalled: 'llmReasonStalled',
       }
+      const LLM_PURPOSE_KEYS = {
+        compaction: 'llmPurposeCompaction',
+      }
       const FEED_STORAGE_KEY = 'pum.llm.feed.v1'
       const NOTIFY_LEDGER_KEY = 'pum.llm.notify.v1'
       const memoryStorage = new Map()
@@ -726,6 +760,104 @@ window.__ModuleLoader__.load({
         if (reasons.includes('token_burn')) fixes.push(t('llmFixTokenBurn'))
         if (reasons.includes('stalled')) fixes.push(t('llmFixStalled'))
         return [...new Set(fixes)].join(' ')
+      }
+
+      function llmAlertOrigin(alert, t) {
+        const parts = []
+        if (typeof alert?.agentLoopCalls === 'number' && alert.agentLoopCalls > 0) {
+          parts.push(t('llmOriginAgentLoop'))
+        }
+        const purposes = (Array.isArray(alert?.purposes) ? alert.purposes : []).map(purpose => {
+          const key = LLM_PURPOSE_KEYS[purpose]
+          return key === undefined ? purpose : t(key)
+        })
+        if (purposes.length > 0) {
+          parts.push(`${t('llmOriginPurposePrefix')}: ${purposes.join(' · ')}`)
+        }
+        return parts.length > 0 ? parts.join(' · ') : t('llmOriginUnknown')
+      }
+
+      function llmIssueReport(alert, t, { locale, thresholds, candidates } = {}) {
+        const chinese = String(locale ?? '').toLowerCase().startsWith('zh')
+        const when = Number.isFinite(alert?.createdAt) ? new Date(alert.createdAt).toISOString() : 'unknown'
+        const session = alert?.sessionLabel ?? alert?.sessionId ?? '—'
+        const rawReasons = Array.isArray(alert?.reasons) ? alert.reasons.join(', ') : ''
+        const reasonLabels = llmReasonsText(alert?.reasons, t)
+        const origin = llmAlertOrigin(alert, t)
+        const cause = llmAlertCause(alert, t)
+        const fix = llmAlertFix(alert, t)
+        const counts = `attempts=${alert?.attempts ?? 0}, completed=${alert?.completed ?? 0}, failed=${alert?.failed ?? 0}, aborted=${alert?.aborted ?? 0}, inputTokens=${alert?.inputTokens ?? 0}, outputTokens=${alert?.outputTokens ?? 0}, totalTokens=${alert?.totalTokens ?? 0}${alert?.partialUsage ? ', partialUsage=true' : ''}`
+        const candidateLines = (Array.isArray(candidates) ? candidates : []).map(candidate =>
+          `- ${candidate.title ?? candidate.name} (${candidate.name})`)
+        const candidatesText = candidateLines.length > 0
+          ? candidateLines
+          : [chinese ? '- 未扫描到直接调用模型 API 的已启用插件' : '- No enabled profile plugin source directly calls a model API']
+        const thresholdLines = thresholds === undefined || thresholds === null
+          ? []
+          : [chinese ? `当前阈值：${JSON.stringify(thresholds)}` : `Current thresholds: ${JSON.stringify(thresholds)}`]
+        const lines = chinese
+          ? [
+            '我在 DSH 里遇到模型调用异常，请根据下面的监控信息帮我定位原因，并给出可执行的修复方案。',
+            '',
+            `告警时间：${when}`,
+            `会话：${session} (${alert?.sessionId ?? ''})`,
+            `原因代码：${rawReasons || '未知'}`,
+            `原因说明：${reasonLabels || '未知'}`,
+            `原因细节：${cause || '无'}`,
+            `排查建议：${fix || '无'}`,
+            `来源：${origin}`,
+            `统计：${counts}`,
+            ...thresholdLines,
+            '',
+            '已安装插件的候选来源（按源码是否调用模型 API 推断，不保证准确，也不是本告警的确定调用方）：',
+            ...candidatesText,
+            '',
+            '请先判断异常来自会话主循环、上下文压缩、其它内部调用，还是某个插件/服务在重复调用模型；如果能定位到具体插件或功能，请给出证据和最小修复步骤；不能确认时请明确说明需要补充哪些日志或配置。不要重置数据，也不要在没有说明影响的情况下停用插件。',
+          ]
+          : [
+            'I am seeing model-call anomalies in DSH. Use the monitoring details below to identify the cause and give me a concrete fix.',
+            '',
+            `Alert time: ${when}`,
+            `Session: ${session} (${alert?.sessionId ?? ''})`,
+            `Reason codes: ${rawReasons || 'unknown'}`,
+            `Reason: ${reasonLabels || 'unknown'}`,
+            `Causal details: ${cause || 'none'}`,
+            `Suggested investigation: ${fix || 'none'}`,
+            `Origin: ${origin}`,
+            `Counts: ${counts}`,
+            ...thresholdLines,
+            '',
+            'Candidate installed plugins (inferred from whether the plugin source calls a model API; not confirmed callers for this alert):',
+            ...candidatesText,
+            '',
+            'First decide whether this comes from the session agent loop, context compaction, another internal call, or a plugin/service repeatedly calling the model. If you can identify a specific plugin or feature, show the evidence and the smallest safe fix; if you cannot confirm it, say what logs or config I should check. Do not reset data or disable plugins without explaining the impact.',
+          ]
+        return lines.join('\n')
+      }
+
+      function copyTextToClipboard(text) {
+        if (typeof window === 'undefined') return Promise.reject(new Error('clipboard unavailable'))
+        if (window.navigator?.clipboard?.writeText !== undefined) {
+          return window.navigator.clipboard.writeText(text)
+        }
+        return new Promise((resolve, reject) => {
+          try {
+            const area = document.createElement('textarea')
+            area.value = text
+            area.setAttribute('readonly', '')
+            area.style.position = 'fixed'
+            area.style.top = '-1000px'
+            area.style.opacity = '0'
+            document.body.appendChild(area)
+            area.select()
+            const copied = document.execCommand('copy')
+            area.remove()
+            if (copied) resolve()
+            else reject(new Error('copy command was rejected'))
+          } catch (error) {
+            reject(error)
+          }
+        })
       }
 
       function llmAlertSummary(alert, t) {
@@ -914,7 +1046,8 @@ window.__ModuleLoader__.load({
         const [notificationPermission, setNotificationPermission] = useState(() => readNotificationPermission())
         const [llmSettingsBusy, setLlmSettingsBusy] = useState(false)
         const [llmResuming, setLlmResuming] = useState(() => new Set())
-        const [llmPausing, setLlmPausing] = useState(() => new Set())
+        const [llmCopiedId, setLlmCopiedId] = useState(null)
+        const [llmConfirmDisable, setLlmConfirmDisable] = useState(null)
         const overview = useOverview(ctx, attempt)
         const data = overview.data
         const plugins = Array.isArray(data?.plugins) ? data.plugins : []
@@ -1224,10 +1357,10 @@ window.__ModuleLoader__.load({
           const llmAlerts = Array.isArray(llm.alerts) ? llm.alerts : []
           const sessions = Array.isArray(llm.sessions) ? llm.sessions : []
           const pauses = Array.isArray(llm.pauses) ? llm.pauses : []
+          const candidates = Array.isArray(llm.candidates) ? llm.candidates : []
           const autoPause = llm.preferences?.autoPause === true
           const windowStats = llm.window ?? { calls: 0, tokens: 0 }
           const activeSessions = sessions.filter(session => session.running === true && session.paused !== true).length
-          const pausedIds = new Set(pauses.map(pause => pause.sessionId))
           const unavailable = llm.available !== true || llm.enabled !== true
           const notifyLabel = notificationPermission === 'granted'
             ? t('llmNotifyTest')
@@ -1338,24 +1471,14 @@ window.__ModuleLoader__.load({
             }
           }
 
-          async function pauseFromAlert(sessionId) {
-            setLlmPausing(previous => {
-              const next = new Set(previous)
-              next.add(sessionId)
-              return next
-            })
+          async function copyAlertIssue(alert) {
             setActionFeedback(null)
             try {
-              await postMonitorJson('__plugin-usage/llm/pause', { sessionId })
-              refresh()
+              const text = llmIssueReport(alert, t, { locale, thresholds: llm.thresholds, candidates })
+              await copyTextToClipboard(text)
+              setLlmCopiedId(alert.id)
             } catch (error) {
-              setActionFeedback({ tone: 'error', message: `${t('llmPauseFailed')}: ${error?.message || String(error)}` })
-            } finally {
-              setLlmPausing(previous => {
-                const next = new Set(previous)
-                next.delete(sessionId)
-                return next
-              })
+              setActionFeedback({ tone: 'error', message: `${t('llmCopyFailed')}: ${error?.message || String(error)}` })
             }
           }
 
@@ -1419,10 +1542,60 @@ window.__ModuleLoader__.load({
             content.push(h('div', { className: 'pum-muted', key: 'no-alerts' },
               sessions.length === 0 ? t('llmEmpty') : t('llmNoAlerts')))
           } else {
-            content.push(h('div', { className: 'pum-muted pum-llm-hint', key: 'solve-hint' }, t('llmSolveHint')))
+            content.push(h('div', { className: 'pum-llm-candidates', key: 'candidates' },
+              h('div', { className: 'pum-llm-candidate-head' },
+                h('h4', { className: 'pum-llm-candidates-title' }, t('llmCandidatesTitle')),
+                h('span', { className: 'pum-muted' }, t('llmCandidatesHint')),
+              ),
+              candidates.length === 0
+                ? h('div', { className: 'pum-muted' }, t('llmCandidatesEmpty'))
+                : h('ul', { className: 'pum-llm-candidate-list' }, candidates.map(candidate => {
+                  const busy = toggling.has(candidate.name)
+                  const confirming = llmConfirmDisable === candidate.name
+                  return h('li', { className: 'pum-llm-candidate', key: candidate.name },
+                    h('div', { className: 'pum-llm-candidate-main' },
+                      h('span', { className: 'pum-llm-candidate-title' }, candidate.title ?? candidate.name),
+                      h('span', { className: 'pum-llm-candidate-name' }, candidate.name),
+                    ),
+                    h('div', { className: 'pum-llm-candidate-actions' },
+                      openPackage !== null ? h('button', {
+                        type: 'button',
+                        className: 'pum-btn',
+                        onClick: () => openPackage(candidate.name),
+                      }, t('openPluginPage')) : null,
+                      h('button', {
+                        type: 'button',
+                        className: 'pum-btn',
+                        disabled: busy || candidate.enabled !== true,
+                        'aria-busy': busy,
+                        onClick: () => setLlmConfirmDisable(candidate.name),
+                      }, busy ? t('toggling') : t('disablePlugin')),
+                    ),
+                    confirming ? h('div', { className: 'pum-llm-candidate-confirm' },
+                      h('span', null, t('llmDisableConfirm')),
+                      h('div', { className: 'pum-llm-candidate-actions' },
+                        h('button', {
+                          type: 'button',
+                          className: 'pum-btn',
+                          disabled: busy,
+                          onClick: () => {
+                            setLlmConfirmDisable(null)
+                            void toggleBundle({ name: candidate.name, title: candidate.title, enabled: true })
+                          },
+                        }, busy ? t('toggling') : t('llmConfirmDisable')),
+                        h('button', {
+                          type: 'button',
+                          className: 'pum-btn',
+                          disabled: busy,
+                          onClick: () => setLlmConfirmDisable(null),
+                        }, t('llmCancel')),
+                      ),
+                    ) : null,
+                  )
+                })),
+            ))
+            content.push(h('div', { className: 'pum-muted pum-llm-hint', key: 'copy-hint' }, t('llmCopyHint')))
             content.push(h('ul', { className: 'pum-llm-alerts', key: 'alerts' }, llmAlerts.map(alert => {
-              const paused = pausedIds.has(alert.sessionId)
-              const pausing = llmPausing.has(alert.sessionId)
               return h('li', {
                 className: 'pum-llm-alert',
                 key: alert.id,
@@ -1434,13 +1607,15 @@ window.__ModuleLoader__.load({
                 h('button', {
                   type: 'button',
                   className: 'pum-btn pum-llm-alert-action',
-                  disabled: pausing || paused,
-                  'aria-busy': pausing,
-                  onClick: () => { void pauseFromAlert(alert.sessionId) },
-                }, paused ? t('llmPausedShort') : pausing ? t('llmSolving') : t('llmPauseAction')),
+                  onClick: () => { void copyAlertIssue(alert) },
+                }, llmCopiedId === alert.id ? t('llmCopiedShort') : t('llmCopyIssueAction')),
                 h('div', { className: 'pum-llm-alert-detail' },
                   h('span', { className: 'pum-llm-alert-label' }, t('llmCauseLabel')),
                   h('span', null, llmAlertCause(alert, t)),
+                ),
+                h('div', { className: 'pum-llm-alert-detail' },
+                  h('span', { className: 'pum-llm-alert-label' }, t('llmOriginLabel')),
+                  h('span', null, llmAlertOrigin(alert, t)),
                 ),
                 h('div', { className: 'pum-llm-alert-detail' },
                   h('span', { className: 'pum-llm-alert-label' }, t('llmFixLabel')),

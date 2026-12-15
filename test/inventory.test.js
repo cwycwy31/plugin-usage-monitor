@@ -3,7 +3,12 @@ import assert from 'node:assert/strict'
 import { normalizeConfig } from '../lib/config.js'
 import { createState } from '../lib/state.js'
 import { buildPluginViews } from '../lib/views.js'
-import { buildInventoryBundles, bundleScanPackageNames, packageNameOf } from '../lib/inventory.js'
+import {
+  buildInventoryBundles,
+  bundleScanPackageNames,
+  packageNameOf,
+  selectLlmCandidates,
+} from '../lib/inventory.js'
 
 test('packageNameOf handles scoped names, subpaths, and local or node specifiers', () => {
   assert.equal(packageNameOf('@scope/pkg/subpath'), '@scope/pkg')
@@ -11,6 +16,26 @@ test('packageNameOf handles scoped names, subpaths, and local or node specifiers
   assert.equal(packageNameOf('./local'), undefined)
   assert.equal(packageNameOf('node:fs'), undefined)
   assert.equal(packageNameOf('@scope'), undefined)
+})
+
+test('selectLlmCandidates keeps enabled scanned plugins, excludes self, and caps the list', () => {
+  const plugins = [
+    { name: 'b', title: 'B', enabled: true },
+    { name: 'a', title: 'A', enabled: true },
+    { name: 'off', title: 'Off', enabled: false },
+    { name: 'nope', title: 'Nope', enabled: true },
+    { name: 'b', title: 'B duplicate', enabled: true },
+    { name: 'plugin-usage-monitor', title: 'Monitor', enabled: true },
+  ]
+  const candidates = selectLlmCandidates(plugins, new Set(['a', 'b', 'off', 'plugin-usage-monitor']), {
+    exclude: ['plugin-usage-monitor'],
+    limit: 8,
+  })
+  assert.deepEqual(candidates, [
+    { name: 'a', title: 'A', enabled: true },
+    { name: 'b', title: 'B', enabled: true },
+  ])
+  assert.equal(selectLlmCandidates(plugins, new Set(['a']), { limit: 0 }).length, 1)
 })
 
 test('unclaimed failed, disabled, and pending rows become their own cards', () => {
