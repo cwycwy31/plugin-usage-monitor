@@ -360,3 +360,7 @@ The existing tool summary, filters, plugin cards, and alert list stay in place.
   API usage; they are explicitly inferred rather than runtime attribution. The section offers
   **Open plugin page** and **Disable** (inline confirmation) for candidates, and no manual pause
   route.
+- The overview includes a token leaderboard: up to 10 sessions ranked by cumulative
+  `totalTokens` (descending), excluding zero-token sessions, with session labels, attempt counts,
+  and runtime/paused state. It ranks sessions rather than plugins and is derived from retained
+  session aggregates; totals may include cached provider tokens.

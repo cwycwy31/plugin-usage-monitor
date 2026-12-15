@@ -173,6 +173,9 @@ window.__ModuleLoader__.load({
         llmCandidatesTitle: '候选来源插件（推断）',
         llmCandidatesHint: '根据已启用插件的源码是否调用模型 API 推断，不是本告警的确定调用方。停用前请确认。',
         llmCandidatesEmpty: '未在已启用的 profile 插件源码中发现直接调用模型 API；更可能是会话主循环或内置功能。',
+        llmLeaderboardTitle: 'Token 用量排行',
+        llmLeaderboardHint: '按会话累计的 provider 报告 token，前 10 名；无法精确归到插件。',
+        llmLeaderboardEmpty: '还没有 token 用量数据。',
         llmDisableConfirm: '确认停用这个候选插件？它只是候选，停用会影响正在使用它的会话。',
         llmConfirmDisable: '确认停用',
         llmCancel: '取消',
@@ -358,6 +361,9 @@ window.__ModuleLoader__.load({
         llmCandidatesTitle: 'Candidate source plugins (inferred)',
         llmCandidatesHint: 'Inferred from whether an enabled plugin source calls a model API; this is not a confirmed caller for this alert. Confirm before disabling.',
         llmCandidatesEmpty: 'No enabled profile plugin source directly calls a model API; the source is more likely the session agent loop or a built-in feature.',
+        llmLeaderboardTitle: 'Token usage leaderboard',
+        llmLeaderboardHint: 'Top 10 sessions by provider-reported cumulative tokens; cannot be attributed to a plugin.',
+        llmLeaderboardEmpty: 'No token usage data yet.',
         llmDisableConfirm: 'Disable this candidate plugin? It is only a candidate and disabling it affects sessions using it.',
         llmConfirmDisable: 'Disable',
         llmCancel: 'Cancel',
@@ -509,6 +515,15 @@ window.__ModuleLoader__.load({
 .pum-llm-candidate-name { font-size:11px; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
 .pum-llm-candidate-actions { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
 .pum-llm-candidate-confirm { flex-basis:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; color:var(--dsw-alias-label-secondary); font-size:12px; padding-top:4px; }
+.pum-llm-leaderboard { display:flex; flex-direction:column; gap:6px; padding-top:4px; }
+.pum-llm-leaderboard-head { display:flex; flex-direction:column; gap:2px; }
+.pum-llm-leaderboard-title { margin:0; font-size:12px; font-weight:600; color:var(--dsw-alias-label-primary); }
+.pum-llm-leaderboard-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; }
+.pum-llm-leaderboard-row { display:flex; align-items:baseline; gap:8px; padding:5px 0; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px; }
+.pum-llm-leaderboard-row:first-child { border-top:0; }
+.pum-llm-leaderboard-rank { flex:none; min-width:18px; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
+.pum-llm-leaderboard-session { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--dsw-alias-label-primary); }
+.pum-llm-leaderboard-metric { flex:none; color:var(--dsw-alias-label-secondary); font-variant-numeric:tabular-nums; }
 .pum-llm-pauses { display:flex; flex-direction:column; gap:6px; }
 .pum-llm-pause { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:6px 0; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px; }
 .pum-llm-pause:first-child { border-top:0; }
@@ -534,6 +549,15 @@ window.__ModuleLoader__.load({
         return new Intl.DateTimeFormat(locale || undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(ms))
       } catch {
         return new Date(ms).toLocaleString()
+      }
+    }
+
+    function formatNumber(value, locale) {
+      const number = typeof value === 'number' && Number.isFinite(value) ? value : 0
+      try {
+        return number.toLocaleString(locale || undefined)
+      } catch {
+        return String(number)
       }
     }
 
@@ -1355,6 +1379,14 @@ window.__ModuleLoader__.load({
           const sessions = Array.isArray(llm.sessions) ? llm.sessions : []
           const pauses = Array.isArray(llm.pauses) ? llm.pauses : []
           const candidates = Array.isArray(llm.candidates) ? llm.candidates : []
+          const leaderboard = Array.isArray(llm.leaderboard)
+            ? llm.leaderboard
+            : [...sessions]
+              .filter(session => (session.totalTokens ?? 0) > 0)
+              .sort((a, b) =>
+                (b.totalTokens ?? 0) - (a.totalTokens ?? 0)
+                || (b.attempts ?? 0) - (a.attempts ?? 0))
+              .slice(0, 10)
           const autoPause = llm.preferences?.autoPause === true
           const windowStats = llm.window ?? { calls: 0, tokens: 0 }
           const activeSessions = sessions.filter(session => session.running === true && session.paused !== true).length
@@ -1619,6 +1651,22 @@ window.__ModuleLoader__.load({
               )
             })))
           }
+          content.push(h('div', { className: 'pum-llm-leaderboard', key: 'leaderboard' },
+            h('div', { className: 'pum-llm-leaderboard-head' },
+              h('h4', { className: 'pum-llm-leaderboard-title' }, t('llmLeaderboardTitle')),
+              h('span', { className: 'pum-muted' }, t('llmLeaderboardHint')),
+            ),
+            leaderboard.length === 0
+              ? h('div', { className: 'pum-muted' }, t('llmLeaderboardEmpty'))
+              : h('ol', { className: 'pum-llm-leaderboard-list' }, leaderboard.map((entry, index) => h('li', {
+                className: 'pum-llm-leaderboard-row',
+                key: entry.sessionId,
+              },
+                h('span', { className: 'pum-llm-leaderboard-rank' }, String(index + 1)),
+                h('span', { className: 'pum-llm-leaderboard-session' }, entry.sessionLabel ?? entry.sessionId),
+                h('span', { className: 'pum-llm-leaderboard-metric' }, `${formatNumber(entry.totalTokens, locale)} ${t('llmTokensWord')} · ${entry.attempts ?? 0} ${t('llmCallsWord')}`),
+              ))),
+          ))
           if (sessions.length > 0) {
             content.push(h('details', { className: 'pum-rows', key: 'sessions' },
               h('summary', null, `${t('llmSessions')} (${sessions.length})`),

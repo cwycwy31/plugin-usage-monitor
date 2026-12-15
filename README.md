@@ -32,7 +32,7 @@ The watchdog observes DSH's `llm/stream` boundary, so it sees streaming model re
 
 Alerts are session-level. DSH does not put a plugin or bundle identity on a model call, so the monitor does not claim that a particular plugin caused an alert. `sessionStorage` keeps the model-call cursor per browser tab; `localStorage` plus Web Locks deduplicates desktop notifications across windows. A state reset gets a new feed id and the client re-baselines.
 
-The **Model calls** section shows the rolling window, recent alerts, paused sessions, and recent sessions. New alerts appear in an in-app `shell.overlay` notice and, after you allow desktop notifications in that section, as system notifications. The in-app notice and the poller load at app start, so the Usage tab does not have to be open. The first poll after enabling establishes a baseline; existing alerts are not replayed. Poller errors back off from 5 seconds to 60 seconds and reset after a successful poll.
+The **Model calls** section shows the rolling window, recent alerts, paused sessions, a token usage leaderboard, and recent sessions. New alerts appear in an in-app `shell.overlay` notice and, after you allow desktop notifications in that section, as system notifications. The in-app notice and the poller load at app start, so the Usage tab does not have to be open. The first poll after enabling establishes a baseline; existing alerts are not replayed. Poller errors back off from 5 seconds to 60 seconds and reset after a successful poll.
 
 **Auto-pause** is off by default. When switched on, any new model-call alert pauses further model requests for that session. The pause is sticky: it lasts until you press **Resume** or switch Auto-pause off. Other sessions continue. Manual Resume clears that session's rolling windows and cooldown, so it cannot immediately re-pause. Paused calls fail by throwing a coded error from the model stream, outside DSH's request-error retry path, so even a retry policy that retries every failure cannot turn the pause into an endless loop. Calls made outside DSH's model runtime are not affected.
 
@@ -41,6 +41,8 @@ Each alert row shows its cause, an inferred origin, a suggested fix, and a **一
 When model alerts exist, the section also shows **Candidate source plugins (inferred)**: enabled profile plugins whose source appears to call a model API (`llm.stream`, `llm.prepareCall`, or `ctx.llm`), excluding this monitor. This is a source scan, not runtime attribution, and is not proof that a candidate made the alert's calls. Each candidate has **Open plugin page** and **Disable** actions; Disable asks for inline confirmation before performing a real plugin change.
 
 The candidate scan is bounded like the tool scan and skips comments and test files, so very large or minified packages can be skipped; an empty candidate list does not prove no plugin is involved.
+
+The **Token usage leaderboard** ranks up to 10 sessions by provider-reported cumulative token total, with each session's call count. It is session-level, not plugin-level; totals may include cached prompt tokens, and sessions disappear from the ranking when their aggregates are pruned by `retentionDays`.
 
 ## What is authoritative, and what is inferred
 
@@ -128,6 +130,7 @@ Stats are stored locally at `$DSH_HOME/plugin-usage-monitor/<profile>.json`. The
 - The tab needs the Host route `/__plugin-usage/overview`; if it is unreachable, the tab shows a retryable error instead of an empty list.
 - Tool history is kept only through recorded statistics and source scanning; there is no durable per-tool ownership table independent of the bundle source.
 - Model-call alerts cannot precisely identify a plugin package; candidate plugins are source-scan inferences, and a model request a plugin sends directly outside DSH's model runtime is invisible to the watchdog and cannot be paused.
+- The token leaderboard ranks sessions, not plugins, and its totals include provider-reported tokens (which may include cached prompt tokens) from retained session aggregates.
 - Token rules depend on provider-reported usage. When some calls omit usage, the token rule is evaluated over the reported subtotal as a lower bound and the alert marks the data partial.
 - Provider-reported token totals can include cached prompt tokens, so a heavy but healthy session can reach the default token budget. If that is undesirable, raise `llmWatch.tokenCalls` / `tokenBudget`; the defaults are first-pass tuning values.
 - Auto-pause can block new calls through DSH but cannot cancel a model request already in flight. It is an opt-in heuristic, not a guarantee against every token source.
