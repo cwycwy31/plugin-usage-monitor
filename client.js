@@ -581,6 +581,8 @@ window.__ModuleLoader__.load({
 .pum-overlap-row:first-child { border-top:0; }
 .pum-overlap-label { flex:none; color:var(--dsw-alias-label-primary); font-weight:600; }
 .pum-overlap-members { color:var(--dsw-alias-label-secondary); line-height:1.5; overflow-wrap:anywhere; }
+.pum-overlap-member { border:0; background:none; padding:0; font:inherit; color:var(--dsw-alias-label-primary); text-decoration:underline; text-underline-offset:2px; cursor:pointer; }
+.pum-overlap-member:focus-visible { outline:2px solid var(--dsw-alias-label-primary); outline-offset:2px; }
 .pum-llm-pauses { display:flex; flex-direction:column; gap:6px; }
 .pum-llm-pause { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:6px 0; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px; }
 .pum-llm-pause:first-child { border-top:0; }
@@ -1166,6 +1168,20 @@ window.__ModuleLoader__.load({
           return true
         }), [filter, plugins])
 
+        function pluginAnchorId(name) {
+          return `pum-${String(name).replace(/[^A-Za-z0-9_-]/g, '-')}`
+        }
+
+        function scrollToId(id) {
+          const target = document.getElementById(id)
+          if (target !== null) target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }
+
+        function jumpToPlugin(plugin) {
+          setFilter('all')
+          setTimeout(() => scrollToId(pluginAnchorId(plugin.name)), 0)
+        }
+
         useEffect(() => {
           if (resumeError === null || overview.status !== 'ready') return
           const stillThere = (overview.data?.activeBrakes ?? []).some(brake =>
@@ -1488,7 +1504,7 @@ window.__ModuleLoader__.load({
           const rows = Array.isArray(plugin.rows) ? plugin.rows : []
           const tools = Array.isArray(plugin.tools) ? plugin.tools : []
           const issues = Array.isArray(plugin.issues) ? plugin.issues : []
-          const pluginId = `pum-${plugin.name.replace(/[^A-Za-z0-9_-]/g, '-')}`
+          const pluginId = pluginAnchorId(plugin.name)
           const calls = plugin.calls ?? 0
           const ignored = plugin.ignored === true
           const showIssues = issues.length > 0 && !ignored
@@ -1506,7 +1522,7 @@ window.__ModuleLoader__.load({
           if (plugin.suspicious === true && !ignored) badges.push(badge(t('suspicious'), 'error'))
           if (ignored) badges.push(badge(t('ignored'), 'muted'))
 
-          return h('article', { className: 'pum-card', key: plugin.name },
+          return h('article', { className: 'pum-card', id: pluginId, key: plugin.name },
             h('div', { className: 'pum-card-head' },
               h('div', { className: 'pum-card-title-wrap' },
                 h('h3', { className: 'pum-card-title' }, plugin.title || plugin.name),
@@ -1930,7 +1946,7 @@ window.__ModuleLoader__.load({
             'image-generation': 'overlapImageGeneration',
             'plugin-market': 'overlapPluginMarket',
           }
-          return h('section', { className: 'pum-section pum-overlap-section' },
+          return h('section', { className: 'pum-section pum-overlap-section', id: 'pum-feature-overlaps' },
             h('div', { className: 'pum-section-head' },
               h('h3', { className: 'pum-section-title' }, t('overlapTitle')),
               h('span', { className: 'pum-section-hint' }, t('overlapHint')),
@@ -1941,8 +1957,15 @@ window.__ModuleLoader__.load({
             },
               h('span', { className: 'pum-overlap-label' }, labels[group.id] ? t(labels[group.id]) : group.id),
               h('span', { className: 'pum-overlap-members' }, (Array.isArray(group.plugins) ? group.plugins : [])
-                .map(plugin => plugin.title || plugin.name)
-                .join(' · ')),
+                .map((plugin, index) => h('span', { key: plugin.name },
+                  index > 0 ? ' · ' : null,
+                  h('button', {
+                    type: 'button',
+                    className: 'pum-overlap-member',
+                    title: plugin.name,
+                    onClick: () => jumpToPlugin(plugin),
+                  }, plugin.title || plugin.name),
+                ))),
             ))),
           )
         }
@@ -1977,7 +2000,7 @@ window.__ModuleLoader__.load({
           { key: 'enabled', label: t('summaryEnabled'), value: `${summary.enabled ?? 0} / ${summary.bundles ?? 0}`, tone: '' },
           { key: 'unused', label: t('summaryUnused'), value: String(summary.unused ?? 0), tone: (summary.unused ?? 0) > 0 ? ' pum-stat-warn' : '', filter: 'unused' },
           { key: 'suspicious', label: t('summarySuspicious'), value: String(summary.suspicious ?? 0), tone: (summary.suspicious ?? 0) > 0 ? ' pum-stat-error' : '', filter: 'suspicious' },
-          { key: 'overlaps', label: t('summaryOverlaps'), value: String(featureOverlaps.length), tone: featureOverlaps.length > 0 ? ' pum-stat-warn' : '' },
+          { key: 'overlaps', label: t('summaryOverlaps'), value: String(featureOverlaps.length), tone: featureOverlaps.length > 0 ? ' pum-stat-warn' : '', scrollTo: featureOverlaps.length > 0 ? 'pum-feature-overlaps' : undefined },
           { key: 'noTools', label: t('summaryNoTools'), value: String(summary.noTools ?? 0), tone: '', filter: 'no_tools' },
           { key: 'unknown', label: t('summaryUnknown'), value: String(summary.unknown ?? 0), tone: (summary.unknown ?? 0) > 0 ? ' pum-stat-warn' : '', filter: 'unknown' },
           { key: 'brakes', label: t('summaryBrakes'), value: String(brakes.length), tone: brakes.length > 0 ? ' pum-stat-warn' : '' },
@@ -2018,13 +2041,16 @@ window.__ModuleLoader__.load({
               h('div', { className: 'pum-stat-value', key: 'value' }, stat.value),
               h('div', { className: 'pum-stat-label', key: 'label' }, stat.label),
             ]
-            return stat.filter
+            return stat.filter !== undefined || stat.scrollTo !== undefined
               ? h('button', {
                 type: 'button',
                 key: stat.key,
                 className: `pum-stat pum-stat-action${stat.tone}`,
                 'aria-label': `${stat.label}: ${stat.value}`,
-                onClick: () => setFilter(stat.filter),
+                onClick: () => {
+                  if (stat.filter !== undefined) setFilter(stat.filter)
+                  if (stat.scrollTo !== undefined) setTimeout(() => scrollToId(stat.scrollTo), 0)
+                },
               }, inner)
               : h('div', { className: `pum-stat${stat.tone}`, key: stat.key }, inner)
           })),

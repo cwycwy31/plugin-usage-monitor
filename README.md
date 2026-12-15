@@ -31,7 +31,7 @@ Suspicious cards also have **Ignore**. Ignoring removes the plugin's suspicious 
 
 ## Feature overlap detection
 
-The **Feature overlap** section groups installed profile plugins whose names, descriptions, or tools match the same capability. Current categories are remote access, multi-agent teams, desktop automation, vision, image generation, and plugin marketplaces. A group appears only when at least two installed plugins match; the summary stat counts groups. The match is a keyword/category heuristic based on plugin metadata and tools, not a guarantee: similar-looking plugins can be missed and adjacent plugins can be grouped. Nothing is disabled automatically; use the plugin cards to confirm.
+The **Feature overlap** section groups installed profile plugins whose names, descriptions, or tools match the same capability. Current categories are remote access, multi-agent teams, desktop automation, vision, image generation, and plugin marketplaces. A group appears only when at least two installed plugins match; the summary stat counts groups. Clicking the summary stat scrolls to the group list; clicking a plugin name in a group switches to **All** and scrolls to that plugin's card. The match is a keyword/category heuristic based on plugin metadata and tools, not a guarantee: similar-looking plugins can be missed and adjacent plugins can be grouped. Nothing is disabled automatically; use the plugin cards to confirm.
 
 ## Plugin usage leaderboard
 
