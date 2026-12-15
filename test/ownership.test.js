@@ -32,6 +32,41 @@ test('a name near a non-tool register is not attributed', () => {
   assert.deepEqual(extractToolNamesFromSource(source, new Set(['alpha'])), [])
 })
 
+test('a tool name assigned to a local variable and passed to tools.register is extracted', () => {
+  const source = [
+    'const preferred = config.toolName || "modlens_read_image"',
+    'if (ready) ctx.tools.register(readImageTool(preferred))',
+  ].join('\n')
+  assert.deepEqual(extractToolNamesFromSource(source, new Set(['modlens_read_image'])), ['modlens_read_image'])
+})
+
+test('scanPackageTools finds definitions away from registration when the package registers tools', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pum-defs-'))
+  try {
+    await mkdir(join(dir, 'src'), { recursive: true })
+    await writeFile(join(dir, 'src', 'defs.js'), 'export const defs = [{ name: "alpha", description: "A", execute() {} }]')
+    await writeFile(join(dir, 'src', 'index.js'), 'for (const def of defs) ctx.tools.register(def)')
+    const result = await scanPackageTools(dir, new Set(['alpha']))
+    assert.equal(result.hasRegistration, true)
+    assert.deepEqual(result.tools, ['alpha'])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('scanPackageTools ignores named definitions in packages that never register tools', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'pum-defs-only-'))
+  try {
+    await mkdir(join(dir, 'src'), { recursive: true })
+    await writeFile(join(dir, 'src', 'defs.js'), 'export const defs = [{ name: "alpha", description: "A", execute() {} }]')
+    const result = await scanPackageTools(dir, new Set(['alpha']))
+    assert.equal(result.hasRegistration, false)
+    assert.deepEqual(result.tools, [])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('scanPackageTools reads JS files and ignores non-source directories', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'pum-scan-'))
   try {
@@ -54,6 +89,7 @@ test('scanPackageTools reads JS files and ignores non-source directories', async
     const result = await scanPackageTools(dir, known)
     assert.deepEqual(result.tools, ['alpha'])
     assert.equal(result.truncated, false)
+    assert.equal(result.hasRegistration, true)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

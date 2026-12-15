@@ -7,7 +7,7 @@ import { Monitor, brakeDenialMessage } from './lib/monitor.js'
 import { mergeToolOwners, scanPackageTools } from './lib/ownership.js'
 import { buildPluginViews } from './lib/views.js'
 import { createOverviewHandler, createResumeHandler } from './lib/http.js'
-import { buildInventoryBundles } from './lib/inventory.js'
+import { buildInventoryBundles, bundleScanPackageNames } from './lib/inventory.js'
 import { RefreshCoalescer } from './lib/refresh.js'
 
 export const name = 'plugin-usage-monitor'
@@ -15,6 +15,7 @@ export const inject = ['tools']
 
 const SHORT_SESSION_ID = 8
 const EMPTY_SUMMARY = { bundles: 0, enabled: 0, failed: 0, unused: 0, suspicious: 0, unknown: 0 }
+const PACKAGE_SCAN_OPTIONS = { maxTotalBytes: 8 * 1024 * 1024 }
 
 function profileDirFromEnv(env) {
   if (typeof env.DSH_PROFILE_DIR === 'string' && env.DSH_PROFILE_DIR.trim().length > 0) {
@@ -159,19 +160,44 @@ export async function apply(ctx, rawConfig = {}) {
       hasPackage: packageName => packageDirectory(profileDir, packageName) !== undefined,
     })
     const scanned = []
-    await Promise.all(bundles.map(async bundle => {
-      const directory = packageDirectory(profileDir, bundle.name)
-      if (directory === undefined) return
-      try {
-        const result = await scanPackageTools(directory, toolSet)
-        if (result.tools.length > 0) scanned.push([bundle.name, result.tools])
-      } catch (error) {
-        console.warn(`[plugin-usage-monitor] scanning ${bundle.name} failed:`, error)
+    const toolCapability = new Map()
+    const scanCache = new Map()
+    const scanDirectory = directory => {
+      if (!scanCache.has(directory)) {
+        scanCache.set(directory, scanPackageTools(directory, toolSet, PACKAGE_SCAN_OPTIONS).catch(error => {
+          console.warn(`[plugin-usage-monitor] scanning ${directory} failed:`, error)
+          return null
+        }))
       }
+      return scanCache.get(directory)
+    }
+    await Promise.all(bundles.map(async bundle => {
+      const found = new Set()
+      let hasRegistration = false
+      let foundDirectory = false
+      const rootDirectory = packageDirectory(profileDir, bundle.name)
+      for (const packageName of bundleScanPackageNames(bundle, livePlugins)) {
+        let directory = packageDirectory(profileDir, packageName)
+        if (directory === undefined && rootDirectory !== undefined) {
+          directory = packageDirectory(rootDirectory, packageName)
+        }
+        if (directory === undefined) continue
+        foundDirectory = true
+        const result = await scanDirectory(directory)
+        if (result === null) continue
+        if (result.hasRegistration) hasRegistration = true
+        for (const tool of result.tools) found.add(tool)
+      }
+      if (found.size > 0) scanned.push([bundle.name, [...found].sort()])
+      toolCapability.set(bundle.name, foundDirectory ? (hasRegistration || found.size > 0) : undefined)
     }))
     const { owners } = mergeToolOwners(scanned, config.toolOwners)
+    const capableBundles = bundles.map(bundle => {
+      const capability = toolCapability.get(bundle.name)
+      return typeof capability === 'boolean' ? { ...bundle, toolCapable: capability } : bundle
+    })
     const views = buildPluginViews({
-      bundles,
+      bundles: capableBundles,
       plugins: livePlugins,
       owners,
       toolNames,

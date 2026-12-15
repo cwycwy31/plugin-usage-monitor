@@ -21,12 +21,14 @@ window.__ModuleLoader__.load({
         summaryEnabled: '已启用 / 已安装',
         summaryUnused: '未使用候选',
         summarySuspicious: '疑似异常',
-        summaryUnknown: '无法判断',
+        summaryUnknown: '归属未识别',
+        summaryNoTools: '无工具可观测',
         summaryBrakes: '刹车中',
         filterAll: '全部',
         filterUnused: '未使用候选',
         filterSuspicious: '疑似异常',
-        filterUnknown: '无法判断',
+        filterUnknown: '归属未识别',
+        filterNoTools: '无工具可观测',
         emptyFilter: '这个筛选下没有插件。',
         statusEnabled: '已启用',
         statusDisabled: '已停用',
@@ -34,7 +36,8 @@ window.__ModuleLoader__.load({
         statusUnknown: '状态未知',
         verdictUsed: '使用中',
         verdictUnused: '未使用候选',
-        verdictUnknown: '无法判断',
+        verdictUnknown: '归属未识别',
+        verdictNoTools: '无工具可观测',
         suspicious: '疑似异常',
         lastUsed: '最近使用',
         never: '监测以来未使用',
@@ -52,7 +55,7 @@ window.__ModuleLoader__.load({
         phaseDisabled: '已停用',
         phaseUnknown: '无活动',
         tools: '工具',
-        noTools: '没有可归属的工具，无法判断是否被使用。',
+        noTools: '这类插件没有模型工具调用可观测（界面、主题等），不能按调用次数判断。',
         unattributedTitle: '未归属工具',
         unattributedHint: '这些工具无法可靠归到当前 profile 的插件包，或已不再注册；它们的调用量仍然被完整记录。',
         noUnattributed: '没有未归属的当前工具。',
@@ -71,7 +74,7 @@ window.__ModuleLoader__.load({
         alertSlow: '调用过慢',
         notesTitle: '怎么看这些数字',
         noteHistory: '统计从监视器首次启用时开始，不回填之前的会话。',
-        noteAttribution: '工具归属通过扫描插件包源码推测，可在配置里覆盖；界面类、技能类或没有可归属工具的插件显示“无法判断”，不等于没用。',
+        noteAttribution: '工具归属通过扫描插件包源码推测，可在配置里覆盖；界面类、技能类或没有工具调用的插件显示“无工具可观测”，有工具但没对上的显示“归属未识别”，都不等于没用。',
         noteBrake: '自动刹车只暂停当前会话里的那个工具，拦不住插件在 DSH 工具管线之外或请求发出前自己做的事。',
         loadTimeout: '读取超时，请重试',
         filtersLabel: '筛选插件',
@@ -91,6 +94,13 @@ window.__ModuleLoader__.load({
         noteBrakePolicyC: '次，就暂停该工具',
         noteBrakePolicyD: '，也可在面板里手动恢复。',
         noteBrakeOff: '自动刹车已关闭，只告警不暂停。',
+        unknownToolsHint: '检测到工具注册迹象，但没对上当前工具；可在配置的 toolOwners 里指定工具名→包名，或打开插件页确认。',
+        openPluginPage: '打开插件页',
+        hintIncompatible: '与当前 DSH 版本不兼容。打开插件页更新；没有兼容版本就停用或卸载。',
+        hintLoadFailed: '插件加载失败。打开插件页查看诊断，更新到兼容版本，或停用/卸载。',
+        hintToolHealth: '疑似异常来自工具的近期错误或慢调用；打开插件页检查插件配置，必要时停用。',
+        hintUnused: '自监测以来零调用；如果确认不需要，打开插件页停用或卸载。',
+        hintUnknown: '工具归属未识别；可在配置里用 toolOwners 指定工具名→包名，或打开插件页确认它提供了什么。',
       },
       en: {
         tab: 'Usage',
@@ -106,12 +116,14 @@ window.__ModuleLoader__.load({
         summaryEnabled: 'Enabled / installed',
         summaryUnused: 'Unused candidates',
         summarySuspicious: 'Suspicious',
-        summaryUnknown: 'Cannot judge',
+        summaryUnknown: 'Ownership unresolved',
+        summaryNoTools: 'No observable tools',
         summaryBrakes: 'Paused',
         filterAll: 'All',
         filterUnused: 'Unused candidates',
         filterSuspicious: 'Suspicious',
-        filterUnknown: 'Cannot judge',
+        filterUnknown: 'Ownership unresolved',
+        filterNoTools: 'No observable tools',
         emptyFilter: 'No plugins match this filter.',
         statusEnabled: 'Enabled',
         statusDisabled: 'Disabled',
@@ -119,7 +131,8 @@ window.__ModuleLoader__.load({
         statusUnknown: 'Status unknown',
         verdictUsed: 'In use',
         verdictUnused: 'Unused candidate',
-        verdictUnknown: 'Cannot judge',
+        verdictUnknown: 'Ownership unresolved',
+        verdictNoTools: 'No observable tools',
         suspicious: 'Suspicious',
         lastUsed: 'Last used',
         never: 'Not used since monitoring began',
@@ -137,7 +150,7 @@ window.__ModuleLoader__.load({
         phaseDisabled: 'Disabled',
         phaseUnknown: 'Idle',
         tools: 'Tools',
-        noTools: 'No attributable tools, so usage cannot be judged.',
+        noTools: 'This plugin exposes no observable model tool calls (UI/theme etc.), so usage cannot be judged by call counts.',
         unattributedTitle: 'Unattributed tools',
         unattributedHint: 'These tools cannot be reliably assigned to a profile bundle, or are no longer registered; their calls are still recorded.',
         noUnattributed: 'No current tools are unattributed.',
@@ -156,7 +169,7 @@ window.__ModuleLoader__.load({
         alertSlow: 'Slow call',
         notesTitle: 'How to read these numbers',
         noteHistory: 'Statistics start when the monitor is first enabled; earlier Sessions are not backfilled.',
-        noteAttribution: 'Tool ownership is inferred from bundle sources and can be overridden in config. UI-only, skill-only, or plug-ins without attributable tools show "Cannot judge", not unused.',
+        noteAttribution: 'Tool ownership is inferred from bundle sources and can be overridden in config. UI-only, skill-only, or tool-less plugins show "No observable tools"; plugins with tool signs that could not be matched show "Ownership unresolved". Neither means unused.',
         noteBrake: 'Auto-braking pauses only that tool in the current Session. It cannot stop work a plugin does outside the DSH tool pipeline or before a request is sent.',
         loadTimeout: 'The request timed out. Try again.',
         filtersLabel: 'Filter plugins',
@@ -176,6 +189,13 @@ window.__ModuleLoader__.load({
         noteBrakePolicyC: ' identical repeated calls, that tool is paused for ',
         noteBrakePolicyD: ', or until resumed here.',
         noteBrakeOff: 'Auto-braking is off; alerts only.',
+        unknownToolsHint: 'Tool registration signs were found but no current tool matched. Add a tool-name → package entry under toolOwners in config, or open the plugin page to check it.',
+        openPluginPage: 'Open plugin page',
+        hintIncompatible: 'Incompatible with this DSH version. Open the plugin page to update; if no compatible version exists, disable or uninstall it.',
+        hintLoadFailed: 'The plugin failed to load. Open the plugin page for the diagnostic, update to a compatible version, or disable/uninstall it.',
+        hintToolHealth: 'This flag comes from recent tool errors or slow calls. Check the plugin configuration on its page, and disable it if needed.',
+        hintUnused: 'No calls since monitoring began. If you do not need it, open the plugin page to disable or uninstall it.',
+        hintUnknown: 'Tool ownership was not identified. Add tool-name → package entries under toolOwners in config, or open the plugin page to see what it provides.',
       },
     }
 
@@ -258,6 +278,8 @@ window.__ModuleLoader__.load({
 .pum-notes { border:1px dashed var(--dsw-alias-border-l2); border-radius:10px; padding:10px 12px; color:var(--dsw-alias-label-secondary); font-size:12px; }
 .pum-notes-title { margin:0 0 4px; color:var(--dsw-alias-label-primary); font-weight:600; }
 .pum-notes ul { margin:0; padding-left:18px; display:flex; flex-direction:column; gap:3px; }
+.pum-card-actions { display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-wrap:wrap; border-top:1px solid var(--dsw-alias-border-l1); padding-top:8px; }
+.pum-hint { flex:1 1 220px; color:var(--dsw-alias-label-secondary); font-size:12px; overflow-wrap:anywhere; }
 .pum-empty { border:1px dashed var(--dsw-alias-border-l2); border-radius:10px; padding:18px 14px; text-align:center; color:var(--dsw-alias-label-secondary); font-size:12px; }
 .pum-empty .pum-btn { margin-top:8px; }
 .pum-error-card { border:1px solid var(--dsw-alias-state-error-primary); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px; color:var(--dsw-alias-state-error-primary); background:var(--dsw-alias-bg-layer-2); overflow-wrap:anywhere; }
@@ -398,6 +420,7 @@ window.__ModuleLoader__.load({
         const snapshot = localeSnapshot(ctx)
         const locale = snapshot.active
         const t = typeof props?.t === 'function' ? props.t : boundT
+        const openPackage = typeof props?.openPackage === 'function' ? props.openPackage : null
         const [filter, setFilter] = useState('all')
         const [attempt, setAttempt] = useState(0)
         const [resuming, setResuming] = useState(() => new Set())
@@ -405,7 +428,7 @@ window.__ModuleLoader__.load({
         const overview = useOverview(ctx, attempt)
         const data = overview.data
         const plugins = Array.isArray(data?.plugins) ? data.plugins : []
-        const summary = data?.summary ?? { bundles: 0, enabled: 0, failed: 0, unused: 0, suspicious: 0, unknown: 0 }
+        const summary = data?.summary ?? { bundles: 0, enabled: 0, failed: 0, unused: 0, suspicious: 0, unknown: 0, noTools: 0 }
         const alerts = Array.isArray(data?.alerts) ? data.alerts : []
         const brakes = Array.isArray(data?.activeBrakes) ? data.activeBrakes : []
         const unattributedTools = Array.isArray(data?.unattributedTools) ? data.unattributedTools : []
@@ -416,6 +439,7 @@ window.__ModuleLoader__.load({
         const filteredPlugins = useMemo(() => plugins.filter(plugin => {
           if (filter === 'unused') return plugin.verdict === 'unused'
           if (filter === 'suspicious') return plugin.suspicious === true
+          if (filter === 'no_tools') return plugin.verdict === 'no_tools'
           if (filter === 'unknown') return plugin.verdict === 'unknown'
           return true
         }), [filter, plugins])
@@ -513,11 +537,25 @@ window.__ModuleLoader__.load({
           )
         }
 
+        function suggestionFor(plugin) {
+          if (plugin.status === 'failed') {
+            const incompatible = plugin.errorCode === 'incompatible-version'
+              || (Array.isArray(plugin.diagnostics) ? plugin.diagnostics : [])
+                .some(diagnostic => String(diagnostic).includes('incompatible-version'))
+            return t(incompatible ? 'hintIncompatible' : 'hintLoadFailed')
+          }
+          if (plugin.suspicious === true) return t('hintToolHealth')
+          if (plugin.verdict === 'unused') return t('hintUnused')
+          if (plugin.verdict === 'unknown') return t('hintUnknown')
+          return null
+        }
+
         function pluginCard(plugin) {
           const rows = Array.isArray(plugin.rows) ? plugin.rows : []
           const tools = Array.isArray(plugin.tools) ? plugin.tools : []
           const diagnostics = Array.isArray(plugin.diagnostics) ? plugin.diagnostics : []
           const calls = plugin.calls ?? 0
+          const suggestion = suggestionFor(plugin)
           const badRecent = (plugin.recentCalls ?? 0) >= alertConfig.minCalls
             && (plugin.recentErrorRate ?? 0) * 100 > alertConfig.errorRatePercent
           const status = plugin.status ?? 'unknown'
@@ -526,7 +564,8 @@ window.__ModuleLoader__.load({
           badges.push(badge(t(statusKey), statusTone(status)))
           if (plugin.verdict === 'used') badges.push(badge(t('verdictUsed'), 'accent'))
           else if (plugin.verdict === 'unused') badges.push(badge(t('verdictUnused'), 'warn'))
-          else if (plugin.verdict === 'unknown') badges.push(badge(t('verdictUnknown'), 'muted'))
+          else if (plugin.verdict === 'unknown') badges.push(badge(t('verdictUnknown'), 'warn'))
+          else if (plugin.verdict === 'no_tools') badges.push(badge(t('verdictNoTools'), 'muted'))
           if (plugin.suspicious === true) badges.push(badge(t('suspicious'), 'error'))
 
           return h('article', { className: 'pum-card', key: plugin.name },
@@ -556,7 +595,7 @@ window.__ModuleLoader__.load({
               h('div', { className: 'pum-muted' }, t('tools')),
               tools.length > 0
                 ? h('div', { className: 'pum-tools' }, tools.map(toolChip))
-                : h('div', { className: 'pum-muted' }, t('noTools')),
+                : h('div', { className: 'pum-muted' }, plugin.verdict === 'unknown' ? t('unknownToolsHint') : t('noTools')),
             ),
             rows.length > 0 ? h('details', { className: 'pum-rows' },
               h('summary', null, `${t('rows')} (${rows.length})`),
@@ -565,6 +604,14 @@ window.__ModuleLoader__.load({
                 h('span', null, phaseLabel(row, t)),
                 row.diagnostic ? h('span', null, `· ${row.diagnostic}`) : null,
               ))),
+            ) : null,
+            suggestion !== null || openPackage !== null ? h('div', { className: 'pum-card-actions' },
+              suggestion !== null ? h('div', { className: 'pum-hint' }, suggestion) : null,
+              openPackage !== null ? h('button', {
+                type: 'button',
+                className: 'pum-btn',
+                onClick: () => openPackage(plugin.name),
+              }, t('openPluginPage')) : null,
             ) : null,
           )
         }
@@ -599,7 +646,8 @@ window.__ModuleLoader__.load({
           { key: 'enabled', label: t('summaryEnabled'), value: `${summary.enabled ?? 0} / ${summary.bundles ?? 0}`, tone: '' },
           { key: 'unused', label: t('summaryUnused'), value: String(summary.unused ?? 0), tone: (summary.unused ?? 0) > 0 ? ' pum-stat-warn' : '', filter: 'unused' },
           { key: 'suspicious', label: t('summarySuspicious'), value: String(summary.suspicious ?? 0), tone: (summary.suspicious ?? 0) > 0 ? ' pum-stat-error' : '', filter: 'suspicious' },
-          { key: 'unknown', label: t('summaryUnknown'), value: String(summary.unknown ?? 0), tone: '', filter: 'unknown' },
+          { key: 'noTools', label: t('summaryNoTools'), value: String(summary.noTools ?? 0), tone: '', filter: 'no_tools' },
+          { key: 'unknown', label: t('summaryUnknown'), value: String(summary.unknown ?? 0), tone: (summary.unknown ?? 0) > 0 ? ' pum-stat-warn' : '', filter: 'unknown' },
           { key: 'brakes', label: t('summaryBrakes'), value: String(brakes.length), tone: brakes.length > 0 ? ' pum-stat-warn' : '' },
         ]
 
@@ -607,6 +655,7 @@ window.__ModuleLoader__.load({
           ['all', t('filterAll')],
           ['unused', t('filterUnused')],
           ['suspicious', t('filterSuspicious')],
+          ['no_tools', t('filterNoTools')],
           ['unknown', t('filterUnknown')],
         ]
         const suspiciousNote = [

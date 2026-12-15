@@ -6,8 +6,9 @@ Shows which installed DSH plugin bundles are actually used, which look suspiciou
 
 Install this bundle in the current profile, reload the page, then open **Plugins → Usage** (**Plugins → 使用情况** when the UI is in Chinese). The tab shows:
 
-- a summary of enabled/installed bundles, unused candidates, suspicious bundles, bundles whose usage cannot be judged, and paused tools;
+- a summary of enabled/installed bundles, unused candidates, suspicious bundles, bundles with no observable tools, bundles whose tool ownership could not be resolved, and paused tools;
 - one card per profile-installed bundle with its status, recent use, calls, errors, error rate, latency, and attributed tools;
+- an **Open plugin page** button on every card, plus a short next-step hint for unused, failed, incompatible, and suspicious bundles;
 - tools that could not be attributed to a profile bundle;
 - tools currently paused by the monitor, with a **Resume** control;
 - recent loop, high-error-rate, and slow-call alerts.
@@ -17,8 +18,8 @@ The monitor only shows the profile it is running in. It does not read other prof
 ## What is authoritative, and what is inferred
 
 - **Authoritative from DSH events:** tool call counts, errors, latency, last-used time, plugin row state and diagnostics, and tool exposure while the monitor is running. A tool that was used and later unregistered keeps its recorded calls in the card or in the unattributed list, marked as retired.
-- **Inferred:** which bundle owns a tool. DSH does not expose a tool's registering plugin, so the monitor scans profile-installed bundle sources for `tools.register(...)` calls and `defineTool({ name: "..." })` definitions, then intersects that with tools currently registered in DSH plus tool names already present in the recorded statistics. Comments and test directories/files are skipped. Source scanning is read-only and bounded. A name inferred for two bundles is treated as ambiguous and not attributed. Tools created from a runtime manifest or another shape the scan does not recognize can still be missed; use `toolOwners` in config to correct or add ownership. A removed tool can still lose its owner if its source no longer contains the name and no override exists; its calls remain visible as unattributed.
-- **Not observable:** whether a plugin's UI was clicked, whether a skill or command was used, and background work outside the DSH tool pipeline. A bundle with no attributed tools is shown as **Cannot judge**, never as unused. Disabled bundles are shown as disabled, not unused.
+- **Inferred:** which bundle owns a tool. DSH does not expose a tool's registering plugin, so the monitor scans each bundle package and its row-module packages for `tools.register(...)`, `defineTool({ name: "..." })`, tool-definition objects whose `name` sits near an `execute`, and local tool-name variables passed into `tools.register`. It intersects those names with tools currently registered in DSH plus tool names already present in the recorded statistics. Comments and test directories/files are skipped. Source scanning is read-only and bounded. A name inferred for two bundles is treated as ambiguous and not attributed. Tools created from a runtime manifest or another shape the scan does not recognize can still be missed; use `toolOwners` in config to correct or add ownership. A removed tool can still lose its owner if its source no longer contains the name and no override exists; its calls remain visible as unattributed.
+- **Not observable:** whether a plugin's UI was clicked, whether a skill or command was used, and background work outside the DSH tool pipeline. A bundle with no tool registration signals and no attributed tools is shown as **No observable tools**; an enabled bundle with tool signs that did not match a current tool is shown as **Ownership unresolved**. Neither is shown as unused. Disabled bundles are shown as disabled, not unused.
 
 The card's **Combined last-20 error rate** (各工具近 20 次合计错误率) sums each attributed tool's own latest 20 calls; it is not the bundle's true last 20 calls across all tools. Suspicious-bundle flags use each tool's own last 20 calls.
 
@@ -75,7 +76,7 @@ Stats are stored locally at `$DSH_HOME/plugin-usage-monitor/<profile>.json`. The
 
 ## Limitations
 
-- Attribution is best-effort; a plugin with no attributable tools cannot be judged unused.
+- Attribution is best-effort. UI/theme/skill plugins with no tool calls are labeled **No observable tools**; tool-owning bundles the scan could not match are labeled **Ownership unresolved**. Neither can be judged unused automatically.
 - Only the current profile is monitored.
 - There is no history before first enable.
 - A tool call made without a Session counts in statistics but cannot trigger a per-Session brake.

@@ -46,6 +46,25 @@ test('a failed row makes the bundle failed and keeps the diagnostic', () => {
   assert.equal(view.rows[0].fiberPhase, 'failed')
 })
 
+test('bundle errors expose their code and fail the bundle', () => {
+  const bundle = makeBundle('@test/a', {
+    rows: [],
+    error: { code: 'incompatible-version' },
+  })
+  const result = buildPluginViews({
+    bundles: [bundle],
+    plugins: [],
+    owners: {},
+    toolNames: [],
+    state: createState(1),
+    config,
+    now: 1,
+  })
+  assert.equal(result.plugins[0].status, 'failed')
+  assert.equal(result.plugins[0].verdict, 'failed')
+  assert.equal(result.plugins[0].errorCode, 'incompatible-version')
+})
+
 test('disabled bundles are never counted as unused', () => {
   const bundle = makeBundle('@test/a', { enabled: false })
   const result = buildPluginViews({
@@ -100,6 +119,23 @@ test('a bundle with no attributed tools is unknown, not unused', () => {
   assert.equal(result.summary.unused, 0)
   assert.equal(result.unattributedTools[0].name, 'alpha')
   assert.equal(result.unattributedTools[0].calls, 1)
+})
+
+test('a bundle known to have no tool registrations is no_tools, not unknown', () => {
+  const bundle = makeBundle('@test/a', { toolCapable: false })
+  const result = buildPluginViews({
+    bundles: [bundle],
+    plugins: [makePlugin('@test/a')],
+    owners: {},
+    toolNames: [],
+    state: createState(1),
+    config,
+    now: 1,
+  })
+  assert.equal(result.plugins[0].verdict, 'no_tools')
+  assert.equal(result.summary.noTools, 1)
+  assert.equal(result.summary.unknown, 0)
+  assert.equal(result.summary.unused, 0)
 })
 
 test('attributed tools get usage or zeros, non-current tools are omitted', () => {

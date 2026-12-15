@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { normalizeConfig } from '../lib/config.js'
 import { createState } from '../lib/state.js'
 import { buildPluginViews } from '../lib/views.js'
-import { buildInventoryBundles, packageNameOf } from '../lib/inventory.js'
+import { buildInventoryBundles, bundleScanPackageNames, packageNameOf } from '../lib/inventory.js'
 
 test('packageNameOf handles scoped names, subpaths, and local or node specifiers', () => {
   assert.equal(packageNameOf('@scope/pkg/subpath'), '@scope/pkg')
@@ -56,4 +56,36 @@ test('unclaimed failed, disabled, and pending rows become their own cards', () =
   assert.equal(byName['@test/off'].verdict, 'disabled')
   assert.equal(byName['@test/pending'].status, 'unknown')
   assert.equal(byName['@test/missing'], undefined)
+})
+
+test('bundle scan targets include row module packages', () => {
+  const bundle = {
+    name: '@test/bundle',
+    rows: [
+      { moduleName: '@test/bundle' },
+      { moduleName: '@test/sidecar/tools' },
+      { moduleName: '@test/other' },
+      { moduleName: './local' },
+    ],
+  }
+  assert.deepEqual(bundleScanPackageNames(bundle), ['@test/bundle', '@test/sidecar', '@test/other'])
+})
+
+test('bundle scan targets skip inactive rows when plugin state is supplied', () => {
+  const bundle = {
+    name: '@test/bundle',
+    rows: [
+      { entryId: 'on', moduleName: '@test/on' },
+      { entryId: 'off', moduleName: '@test/off' },
+      { entryId: 'failed', moduleName: '@test/failed' },
+      { entryId: 'pending', moduleName: '@test/pending' },
+    ],
+  }
+  const plugins = [
+    { entryId: 'on', enabled: true, fiberPhase: 'active' },
+    { entryId: 'off', enabled: false, fiberPhase: null },
+    { entryId: 'failed', enabled: true, fiberPhase: 'failed' },
+    { entryId: 'pending', enabled: true, fiberPhase: 'pending' },
+  ]
+  assert.deepEqual(bundleScanPackageNames(bundle, plugins), ['@test/bundle', '@test/on'])
 })
