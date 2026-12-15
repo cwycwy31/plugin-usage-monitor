@@ -114,6 +114,15 @@ window.__ModuleLoader__.load({
         issuePlugin: '插件',
         issueRequires: '要求',
         issueCurrent: '当前',
+        expandTools: '展开',
+        collapseTools: '收起',
+        enablePlugin: '启用',
+        disablePlugin: '停用',
+        toggling: '处理中…',
+        toggleFailed: '切换插件状态失败',
+        toggleDenied: '没有权限启用/停用插件，请刷新页面或重新登录。',
+        toggleTimeout: '启用/停用请求超时，请重试。',
+        toggleRestartRequired: '更改已保存，但需要重启 DSH 才能完全生效。',
       },
       en: {
         tab: 'Usage',
@@ -222,6 +231,15 @@ window.__ModuleLoader__.load({
         issuePlugin: 'plugin',
         issueRequires: 'requires',
         issueCurrent: 'current',
+        expandTools: 'Expand',
+        collapseTools: 'Collapse',
+        enablePlugin: 'Enable',
+        disablePlugin: 'Disable',
+        toggling: 'Working…',
+        toggleFailed: 'Could not change the plugin state',
+        toggleDenied: 'You cannot enable or disable plugins. Refresh the page or sign in again.',
+        toggleTimeout: 'The enable/disable request timed out. Try again.',
+        toggleRestartRequired: 'The change was saved, but DSH needs a restart to finish applying it.',
       },
     }
 
@@ -277,8 +295,10 @@ window.__ModuleLoader__.load({
 .pum-tool-retired { color:var(--dsw-alias-label-caption); }
 .pum-tool-high { border-color:var(--dsw-alias-state-error-primary); color:var(--dsw-alias-state-error-primary); }
 .pum-tool-low { border-color:var(--dsw-alias-state-warn-primary); color:var(--dsw-alias-state-warn-primary); }
+.pum-collapse { display:grid; grid-template-rows:0fr; transition:grid-template-rows 160ms ease-in-out; }
+.pum-collapse.is-open { grid-template-rows:1fr; }
+.pum-collapse-inner { overflow:hidden; }
 .pum-muted { color:var(--dsw-alias-label-secondary); font-size:12px; }
-.pum-diagnostics { display:flex; flex-direction:column; gap:4px; color:var(--dsw-alias-state-error-primary); font-size:12px; overflow-wrap:anywhere; }
 .pum-rows { border-top:1px solid var(--dsw-alias-border-l1); padding-top:8px; }
 .pum-rows summary { cursor:pointer; color:var(--dsw-alias-label-secondary); font-size:12px; }
 .pum-rows ul { list-style:none; margin:6px 0 0; padding:0; display:flex; flex-direction:column; gap:4px; }
@@ -286,6 +306,7 @@ window.__ModuleLoader__.load({
 .pum-row-name { color:var(--dsw-alias-label-primary); font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
 .pum-section { display:flex; flex-direction:column; gap:8px; }
 .pum-section-head { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
+.pum-section-head .pum-toggle { margin-left:auto; }
 .pum-section-title { margin:0; font-size:13px; font-weight:600; }
 .pum-section-hint { color:var(--dsw-alias-label-secondary); font-size:12px; }
 .pum-tool-scroll { max-height:220px; overflow:auto; padding:2px; }
@@ -305,7 +326,11 @@ window.__ModuleLoader__.load({
 .pum-notes-title { margin:0 0 4px; color:var(--dsw-alias-label-primary); font-weight:600; }
 .pum-notes ul { margin:0; padding-left:18px; display:flex; flex-direction:column; gap:3px; }
 .pum-card-actions { display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-wrap:wrap; border-top:1px solid var(--dsw-alias-border-l1); padding-top:8px; }
+.pum-card-buttons { display:flex; align-items:center; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
 .pum-hint { flex:1 1 220px; color:var(--dsw-alias-label-secondary); font-size:12px; overflow-wrap:anywhere; }
+.pum-tools-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.pum-toggle { border:1px solid var(--dsw-alias-border-l2); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); border-radius:6px; padding:2px 8px; font:inherit; font-size:11px; line-height:1.5; cursor:pointer; }
+.pum-toggle:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
 .pum-issues { border:1px solid var(--dsw-alias-state-error-primary); border-radius:8px; background:var(--dsw-alias-bg-layer-2); padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
 .pum-issues-title { color:var(--dsw-alias-state-error-primary); font-size:12px; font-weight:600; line-height:1.4; }
 .pum-issues ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; }
@@ -445,6 +470,28 @@ window.__ModuleLoader__.load({
         )
       }
 
+      function ToolsPanel({ label, tools, renderChip, idPrefix, t }) {
+        const [open, setOpen] = useState(tools.length <= 6)
+        const listId = `${idPrefix}-tools`
+        return h('div', { className: 'pum-tools-block' },
+          h('div', { className: 'pum-tools-head' },
+            h('div', { className: 'pum-muted' }, `${label} (${tools.length})`),
+            h('button', {
+              type: 'button',
+              className: 'pum-toggle',
+              'aria-expanded': open,
+              'aria-controls': listId,
+              onClick: () => setOpen(value => !value),
+            }, open ? t('collapseTools') : t('expandTools')),
+          ),
+          h('div', { id: listId, className: `pum-collapse${open ? ' is-open' : ''}`, 'aria-hidden': !open },
+            h('div', { className: 'pum-collapse-inner' },
+              h('div', { className: 'pum-tools' }, tools.map(renderChip)),
+            ),
+          ),
+        )
+      }
+
       function UsageTab(props) {
         useLocaleRevision(ctx)
         const snapshot = localeSnapshot(ctx)
@@ -455,6 +502,9 @@ window.__ModuleLoader__.load({
         const [attempt, setAttempt] = useState(0)
         const [resuming, setResuming] = useState(() => new Set())
         const [resumeError, setResumeError] = useState(null)
+        const [toggling, setToggling] = useState(() => new Set())
+        const [actionFeedback, setActionFeedback] = useState(null)
+        const [showUnattributed, setShowUnattributed] = useState(false)
         const overview = useOverview(ctx, attempt)
         const data = overview.data
         const plugins = Array.isArray(data?.plugins) ? data.plugins : []
@@ -540,6 +590,67 @@ window.__ModuleLoader__.load({
           }
         }
 
+        async function toggleBundle(plugin) {
+          const key = plugin.name
+          const targetEnabled = plugin.enabled !== true
+          setToggling(previous => {
+            const next = new Set(previous)
+            next.add(key)
+            return next
+          })
+          setActionFeedback(null)
+          const controller = new AbortController()
+          let timedOut = false
+          const timeout = setTimeout(() => {
+            timedOut = true
+            controller.abort()
+          }, 30000)
+          try {
+            const toggleUrl = new URL('__plugin-usage/toggle', document.baseURI).toString()
+            const response = await fetch(toggleUrl, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ name: key, enabled: targetEnabled }),
+              signal: controller.signal,
+            })
+            let body = null
+            try {
+              body = await response.json()
+            } catch {
+              // The HTTP status is enough when the body is not JSON.
+            }
+            if (!response.ok) {
+              if (response.status === 401 || response.status === 403) throw new Error(t('toggleDenied'))
+              const detail = typeof body?.error === 'string' ? ` · ${body.error}` : ''
+              throw new Error(`${t('toggleFailed')} · HTTP ${response.status}${detail}`)
+            }
+            const result = body?.result
+            if (result?.application === 'failed' || result?.application === 'overridden') {
+              const detail = Array.isArray(result.warnings) && result.warnings.length > 0 ? ` · ${result.warnings[0]}` : ''
+              throw new Error(`${t('toggleFailed')} · ${result.application}${detail}`)
+            }
+            if (result?.application === 'restart-required') {
+              setActionFeedback({ tone: 'warn', message: t('toggleRestartRequired') })
+            }
+            refresh()
+            setTimeout(refresh, 1200)
+          } catch (error) {
+            if (error?.name === 'AbortError') {
+              if (timedOut) setActionFeedback({ tone: 'error', message: t('toggleTimeout') })
+            } else {
+              setActionFeedback({ tone: 'error', message: error?.message || String(error) })
+            }
+          } finally {
+            clearTimeout(timeout)
+            setToggling(previous => {
+              const next = new Set(previous)
+              next.delete(key)
+              return next
+            })
+          }
+        }
+
         function toolChip(tool) {
           const tone = tool.highErrors === true ? ' pum-tool-high' : tool.slow === true ? ' pum-tool-low' : ''
           const lastUsed = tool.lastUsedAt === null || tool.lastUsedAt === undefined
@@ -612,6 +723,7 @@ window.__ModuleLoader__.load({
           const rows = Array.isArray(plugin.rows) ? plugin.rows : []
           const tools = Array.isArray(plugin.tools) ? plugin.tools : []
           const issues = Array.isArray(plugin.issues) ? plugin.issues : []
+          const pluginId = `pum-${plugin.name.replace(/[^A-Za-z0-9_-]/g, '-')}`
           const calls = plugin.calls ?? 0
           const suggestion = suggestionFor(plugin)
           const badRecent = (plugin.recentCalls ?? 0) >= alertConfig.minCalls
@@ -652,12 +764,18 @@ window.__ModuleLoader__.load({
               metric(t('avgLatency'), calls > 0 ? formatDuration(plugin.avgMs ?? 0) : '—', false),
               metric(t('maxLatency'), calls > 0 ? formatDuration(plugin.maxMs ?? 0) : '—', calls > 0 && (plugin.maxMs ?? 0) > alertConfig.slowMs),
             ),
-            h('div', { className: 'pum-tools-block' },
-              h('div', { className: 'pum-muted' }, t('tools')),
-              tools.length > 0
-                ? h('div', { className: 'pum-tools' }, tools.map(toolChip))
-                : h('div', { className: 'pum-muted' }, plugin.verdict === 'unknown' ? t('unknownToolsHint') : t('noTools')),
-            ),
+            tools.length > 0
+              ? h(ToolsPanel, {
+                label: t('tools'),
+                tools,
+                renderChip: toolChip,
+                idPrefix: pluginId,
+                t,
+              })
+              : h('div', { className: 'pum-tools-block' },
+                h('div', { className: 'pum-muted' }, t('tools')),
+                h('div', { className: 'pum-muted' }, plugin.verdict === 'unknown' ? t('unknownToolsHint') : t('noTools')),
+              ),
             rows.length > 0 ? h('details', { className: 'pum-rows' },
               h('summary', null, `${t('rows')} (${rows.length})`),
               h('ul', null, rows.map((row, index) => h('li', { className: 'pum-row', key: `${row.rowId ?? row.moduleName ?? index}-${index}` },
@@ -666,14 +784,23 @@ window.__ModuleLoader__.load({
                 row.diagnostic ? h('span', null, `· ${row.diagnostic}`) : null,
               ))),
             ) : null,
-            suggestion !== null || openPackage !== null ? h('div', { className: 'pum-card-actions' },
+            h('div', { className: 'pum-card-actions' },
               suggestion !== null ? h('div', { className: 'pum-hint' }, suggestion) : null,
-              openPackage !== null ? h('button', {
-                type: 'button',
-                className: 'pum-btn',
-                onClick: () => openPackage(plugin.name),
-              }, t('openPluginPage')) : null,
-            ) : null,
+              h('div', { className: 'pum-card-buttons' },
+                openPackage !== null ? h('button', {
+                  type: 'button',
+                  className: 'pum-btn',
+                  onClick: () => openPackage(plugin.name),
+                }, t('openPluginPage')) : null,
+                h('button', {
+                  type: 'button',
+                  className: 'pum-btn',
+                  disabled: toggling.has(plugin.name),
+                  'aria-busy': toggling.has(plugin.name),
+                  onClick: () => { void toggleBundle(plugin) },
+                }, toggling.has(plugin.name) ? t('toggling') : (plugin.enabled === true ? t('disablePlugin') : t('enablePlugin'))),
+              ),
+            ),
           )
         }
 
@@ -738,6 +865,10 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'pum-btn', onClick: refresh }, t('retry')),
           ) : null,
           data.stateWarning ? h('div', { className: 'pum-banner pum-banner-warn', role: 'status' }, `${t('hostNotice')}: ${data.stateWarning}`) : null,
+          actionFeedback ? h('div', {
+            className: `pum-banner ${actionFeedback.tone === 'error' ? 'pum-banner-error' : 'pum-banner-warn'}`,
+            role: actionFeedback.tone === 'error' ? 'alert' : 'status',
+          }, actionFeedback.message) : null,
           h('div', { className: 'pum-summary' }, stats.map(stat => {
             const inner = [
               h('div', { className: 'pum-stat-value', key: 'value' }, stat.value),
@@ -801,9 +932,20 @@ window.__ModuleLoader__.load({
             h('div', { className: 'pum-section-head' },
               h('h3', { className: 'pum-section-title' }, t('unattributedTitle')),
               h('span', { className: 'pum-section-hint' }, t('unattributedHint')),
+              unattributedTools.length > 0 ? h('button', {
+                type: 'button',
+                className: 'pum-toggle',
+                'aria-expanded': showUnattributed,
+                'aria-controls': 'pum-unattributed-tools',
+                onClick: () => setShowUnattributed(value => !value),
+              }, showUnattributed ? t('collapseTools') : `${t('expandTools')} (${unattributedTools.length})`) : null,
             ),
             unattributedTools.length > 0
-              ? h('div', { className: 'pum-tool-scroll' }, h('div', { className: 'pum-tools' }, unattributedTools.map(toolChip)))
+              ? h('div', { id: 'pum-unattributed-tools', className: `pum-collapse${showUnattributed ? ' is-open' : ''}`, 'aria-hidden': !showUnattributed },
+                h('div', { className: 'pum-collapse-inner' },
+                  h('div', { className: 'pum-tool-scroll' }, h('div', { className: 'pum-tools' }, unattributedTools.map(toolChip))),
+                ),
+              )
               : h('div', { className: 'pum-muted' }, t('noUnattributed')),
           ),
           h('section', { className: 'pum-section' },

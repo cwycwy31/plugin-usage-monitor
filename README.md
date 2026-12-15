@@ -9,12 +9,16 @@ Install this bundle in the current profile, reload the page, then open **Plugins
 - a summary of enabled/installed bundles, unused candidates, suspicious bundles, bundles with no observable tools, bundles whose tool ownership could not be resolved, and paused tools;
 - one card per profile-installed bundle with its status, recent use, calls, errors, error rate, latency, and attributed tools;
 - an **What is wrong** block on flagged cards that names the exact cause: version requirement vs current DSH, the failed plugin row and its error, or the affected tool with its error rate / slow-call threshold;
-- an **Open plugin page** button on every card, plus a short next-step hint for unused, failed, incompatible, and suspicious bundles;
-- tools that could not be attributed to a profile bundle;
+- **Expand** / **Collapse** controls for tool lists (lists over six tools start collapsed), and an **Enable** / **Disable** button plus an **Open plugin page** button on every card, plus a short next-step hint for unused, failed, incompatible, and suspicious bundles;
+- a collapsible list of tools that could not be attributed to a profile bundle;
 - tools currently paused by the monitor, with a **Resume** control;
 - recent loop, high-error-rate, and slow-call alerts.
 
 The monitor only shows the profile it is running in. It does not read other profiles.
+
+## Managing plugins
+
+The **Enable** / **Disable** button on a card calls DSH's plugin manager for that bundle; it is a real change, not a monitor-only toggle. The route is authorized like the overview, and the Host only accepts bundle names present in the current inventory. After a change the tab refreshes itself; a change that needs a DSH restart or a plugin-manager failure is reported in a banner at the top of the tab. The **Open plugin page** button switches to the Installed tab for the same bundle.
 
 ## What is authoritative, and what is inferred
 
@@ -37,7 +41,7 @@ It then denies that tool for that Session for 10 minutes. The denied call's mess
 
 Resume a braked tool from **Plugins → Usage → Paused tools**. The brake also expires automatically. Disabling the monitor removes all guards; unexpired brakes may return when the monitor is enabled again. Loop counters live in memory and reset on Host restart.
 
-Auto-braking can only deny a DSH tool call. It cannot stop a plugin that works outside the tool pipeline or performs compression/other side effects before a request is sent. It does not change any plugin's configuration or disable a bundle.
+Auto-braking can only deny a DSH tool call. It cannot stop a plugin that works outside the tool pipeline or performs compression/other side effects before a request is sent. Auto-braking itself never changes plugin configuration or disables a bundle; only the separate **Disable** button does.
 
 ## Configuration
 

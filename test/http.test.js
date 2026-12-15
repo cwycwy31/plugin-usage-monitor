@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createOverviewHandler, createResumeHandler } from '../lib/http.js'
+import { createOverviewHandler, createResumeHandler, createToggleHandler } from '../lib/http.js'
 
 function mockRequest(method, body) {
   return {
@@ -89,4 +89,42 @@ test('resume returns 404 for a missing brake and 200 on success', async () => {
   assert.deepEqual(seen, { sessionId: 's1', tool: 'x' })
   assert.equal(called, 1)
   assert.match(ok.headers['content-type'], /^application\/json/)
+})
+
+test('toggle rejects bad methods and fields, then forwards a valid request', async () => {
+  let seen
+  const handler = createToggleHandler(async (name, enabled) => {
+    seen = { name, enabled }
+    return { application: 'applied', enabled }
+  })
+  for (const [method, body, status] of [
+    ['GET', undefined, 405],
+    ['POST', '{ broken', 400],
+    ['POST', { name: '@test/a' }, 400],
+    ['POST', { name: '', enabled: true }, 400],
+    ['POST', { name: '@test/a', enabled: 'yes' }, 400],
+  ]) {
+    const res = mockResponse()
+    await handler(mockRequest(method, body), res)
+    assert.equal(res.statusCode, status)
+    assert.equal(res.ended, true)
+  }
+
+  const ok = mockResponse()
+  await handler(mockRequest('POST', { name: '@test/a', enabled: false }), ok)
+  assert.equal(ok.statusCode, 200)
+  assert.equal(ok.ended, true)
+  assert.deepEqual(seen, { name: '@test/a', enabled: false })
+  assert.deepEqual(ok.json, { ok: true, result: { application: 'applied', enabled: false } })
+})
+
+test('toggle turns a plugin manager failure into a JSON 500 without a stack', async () => {
+  const handler = createToggleHandler(async () => { throw new Error('smoke stack') })
+  const res = mockResponse()
+  await handler(mockRequest('POST', { name: '@test/a', enabled: false }), res)
+  assert.equal(res.statusCode, 500)
+  assert.equal(res.json.ok, false)
+  assert.equal(res.json.error, 'toggle_failed')
+  assert.equal(res.body.includes('smoke stack'), false)
+  assert.equal(res.ended, true)
 })

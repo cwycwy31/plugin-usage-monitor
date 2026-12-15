@@ -6,7 +6,7 @@ import { loadState, resolveStatePath, saveState } from './lib/state.js'
 import { Monitor, brakeDenialMessage } from './lib/monitor.js'
 import { mergeToolOwners, scanPackageTools } from './lib/ownership.js'
 import { buildPluginViews } from './lib/views.js'
-import { createOverviewHandler, createResumeHandler } from './lib/http.js'
+import { createOverviewHandler, createResumeHandler, createToggleHandler } from './lib/http.js'
 import { buildInventoryBundles, bundleScanPackageNames } from './lib/inventory.js'
 import { RefreshCoalescer } from './lib/refresh.js'
 
@@ -235,6 +235,19 @@ export async function apply(ctx, rawConfig = {}) {
     }, 800)
   }
 
+  async function toggleBundle(name, enabled) {
+    const pluginManager = ctx.get('pluginManager')
+    if (pluginManager === undefined || typeof pluginManager.setBundleEnabled !== 'function') {
+      throw new Error('Plugin manager is not available')
+    }
+    if (!inventory.plugins.some(plugin => plugin.name === name)) {
+      throw new Error('Unknown plugin bundle')
+    }
+    const result = await pluginManager.setBundleEnabled(name, enabled)
+    scheduleRefresh()
+    return result
+  }
+
   ctx.effect(() => {
     return async () => {
       alive = false
@@ -320,6 +333,12 @@ export async function apply(ctx, rawConfig = {}) {
         scheduleRefresh()
       }),
     }), 'plugin-usage-monitor: resume route')
+    ctx.effect(() => webServer.register({
+      kind: 'exact',
+      path: '/__plugin-usage/toggle',
+      auth: 'required',
+      handler: createToggleHandler(toggleBundle),
+    }), 'plugin-usage-monitor: toggle route')
   }
 
   function pruneSignature() {
