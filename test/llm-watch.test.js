@@ -252,6 +252,23 @@ test('switching auto-pause off clears pauses', () => {
   assert.equal(state.llm.preferences.autoPause, false)
 })
 
+test('pauseSession manually pauses a known session and copies the latest alert reasons', () => {
+  const { watch, state } = setup(quiet({ idleCalls: 1 }))
+  const first = request(watch)
+  watch.endRequest(first)
+  const alert = state.llm.alerts[0]
+  assert.ok(alert)
+  assert.equal(watch.pauseSession('s1'), true)
+  const pause = state.llm.pauses[0]
+  assert.equal(pause.sessionId, 's1')
+  assert.equal(pause.alertId, alert.id)
+  assert.deepEqual(pause.reasons, alert.reasons)
+  assert.equal(watch.pauseSession('s1'), true)
+  assert.equal(state.llm.pauses.length, 1)
+  assert.equal(watch.pauseSession('missing'), false)
+  assert.equal(state.llm.preferences.autoPause, false)
+})
+
 test('feed baselines, returns newer alerts with labels, and ignores a different feed', () => {
   const { watch, state } = setup(quiet())
   state.llm.feedId = 'feed-a'

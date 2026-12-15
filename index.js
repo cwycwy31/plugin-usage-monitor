@@ -14,6 +14,7 @@ import {
   createLlmFeedHandler,
   createLlmSettingsHandler,
   createLlmResumeHandler,
+  createLlmPauseHandler,
 } from './lib/http.js'
 import { buildInventoryBundles, bundleScanPackageNames } from './lib/inventory.js'
 import { RefreshCoalescer } from './lib/refresh.js'
@@ -440,12 +441,22 @@ export async function apply(ctx, rawConfig = {}) {
         return resumed
       }),
     }), 'plugin-usage-monitor: llm resume route')
+    ctx.effect(() => webServer.register({
+      kind: 'exact',
+      path: '/__plugin-usage/llm/pause',
+      auth: 'required',
+      handler: createLlmPauseHandler(async sessionId => {
+        const paused = llmWatch.pauseSession(sessionId)
+        if (paused) queueSave()
+        return paused
+      }),
+    }), 'plugin-usage-monitor: llm pause route')
   }
 
   function pruneSignature() {
     let days = 0
     for (const stats of Object.values(state.tools)) days += Object.keys(stats.days ?? {}).length
-    return `${days}:${state.alerts.length}:${state.brakes.length}:${state.alerts[0]?.at ?? 0}:${state.llm.alerts.length}:${Object.keys(state.llm.sessions).length}:${state.llm.alerts[0]?.id ?? 0}`
+    return `${days}:${state.alerts.length}:${state.brakes.length}:${state.alerts[0]?.at ?? 0}:${state.llm.alerts.length}:${Object.keys(state.llm.sessions).length}:${state.llm.alerts[0]?.id ?? 0}:${state.llm.pauses.length}`
   }
 
   ctx.effect(() => {

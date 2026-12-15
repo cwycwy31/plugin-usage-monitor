@@ -36,6 +36,8 @@ The **Model calls** section shows the rolling window, recent alerts, paused sess
 
 **Auto-pause** is off by default. When switched on, any new model-call alert pauses further model requests for that session. The pause is sticky: it lasts until you press **Resume** or switch Auto-pause off. Other sessions continue. Manual Resume clears that session's rolling windows and cooldown, so it cannot immediately re-pause. Paused calls fail by throwing a coded error from the model stream, outside DSH's request-error retry path, so even a retry policy that retries every failure cannot turn the pause into an endless loop. Calls made outside DSH's model runtime are not affected.
 
+Each alert row shows its cause, a suggested fix, and a **Resolve** button (**去解决** in Chinese). Resolve immediately pauses that session's future model calls without changing the Auto-pause switch; the session appears under **Paused sessions**, where **Resume** clears the pause.
+
 ## What is authoritative, and what is inferred
 
 - **Authoritative from DSH events:** tool call counts, errors, latency, last-used time, plugin row state and diagnostics, and tool exposure while the monitor is running. A tool that was used and later unregistered keeps its recorded calls in the card or in the unattributed list, marked as retired.
@@ -125,5 +127,6 @@ Stats are stored locally at `$DSH_HOME/plugin-usage-monitor/<profile>.json`. The
 - Provider-reported token totals can include cached prompt tokens, so a heavy but healthy session can reach the default token budget. If that is undesirable, raise `llmWatch.tokenCalls` / `tokenBudget`; the defaults are first-pass tuning values.
 - Auto-pause can block new calls through DSH but cannot cancel a model request already in flight. It is an opt-in heuristic, not a guarantee against every token source.
 - A thrown pause failure reaches every consumer of that model stream, not only the agent loop; other DSH stream consumers must propagate it like a provider failure.
+- **Resolve** only pauses the affected session. It does not identify the plugin behind the model calls, change thresholds, or cancel a request already in flight.
 - An active LLM pause on a session left inactive for `retentionDays` is pruned along with that session. Resume before expiry if that matters.
 - Desktop notifications require permission and a running DSH client; the in-app notice is shown only while the app is open.

@@ -351,3 +351,7 @@ The existing tool summary, filters, plugin cards, and alert list stay in place.
   can include cached prompt tokens, and live reload produced `token_burn` alerts on heavy sessions.
   The defaults remain first-pass values; thresholds stay configurable and Auto-pause is off by
   default.
+- Alert rows render a cause line, a fix line, and a Resolve action. Resolve calls a new
+  authenticated `POST /__plugin-usage/llm/pause`, adding an idempotent sticky pause for a known
+  or alerted session even while Auto-pause is off; Resume keeps its existing route and settles
+  runtime state.

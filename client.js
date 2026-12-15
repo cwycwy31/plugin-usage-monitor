@@ -151,6 +151,22 @@ window.__ModuleLoader__.load({
         llmResume: '恢复',
         llmResuming: '恢复中…',
         llmResumeFailed: '恢复模型调用失败',
+        llmPauseAction: '去解决',
+        llmSolving: '暂停中…',
+        llmPauseFailed: '暂停该会话失败',
+        llmPausedShort: '已暂停',
+        llmCauseLabel: '原因',
+        llmFixLabel: '解决',
+        llmNoProgressDetail: '调用之间没有新的用户消息或工具调用/结果推进',
+        llmIdleBurnDetail: '没有运行中的 agent 时仍发起了模型调用',
+        llmTokenBurnDetail: '报告的 token 总数达到阈值（可能含缓存）',
+        llmStalledDetail: '模型请求超过阈值仍未完成',
+        llmFixNoProgress: '先暂停该会话，检查它卡在哪一步；如果阈值过严，可调高 llmWatch.loopCalls 后恢复。',
+        llmFixIdleBurn: '先暂停该会话，确认空闲时是谁在发起模型调用；确认正常后可调高 llmWatch.idleCalls 后恢复。',
+        llmFixTokenBurn: '先暂停该会话；如果确认是正常长任务，可调高 llmWatch.tokenBudget 或 tokenCalls 后恢复。',
+        llmFixStalled: '先暂停该会话，检查网络或提供方是否卡住，然后恢复重试。',
+        llmSolveHint: '点“去解决”会立即暂停该会话的后续模型调用；恢复入口会出现在上方的“已暂停会话”里。',
+        llmSecondsUnit: '秒',
         llmPaused: '已暂停，等待恢复',
         llmRunning: '运行中',
         llmIdle: '空闲',
@@ -310,6 +326,22 @@ window.__ModuleLoader__.load({
         llmResume: 'Resume',
         llmResuming: 'Resuming…',
         llmResumeFailed: 'Could not resume model calls',
+        llmPauseAction: 'Resolve',
+        llmSolving: 'Pausing…',
+        llmPauseFailed: 'Could not pause the session',
+        llmPausedShort: 'Paused',
+        llmCauseLabel: 'Cause',
+        llmFixLabel: 'Fix',
+        llmNoProgressDetail: 'no new user message or tool call/result between calls',
+        llmIdleBurnDetail: 'model calls while no agent was running',
+        llmTokenBurnDetail: 'reported tokens reached the threshold (may include cache)',
+        llmStalledDetail: 'model request stayed open past the stall threshold',
+        llmFixNoProgress: 'Pause the session and find where it stalled; if the threshold is too strict, raise llmWatch.loopCalls, then Resume.',
+        llmFixIdleBurn: 'Pause the session and check what makes model calls while idle; if that is expected, raise llmWatch.idleCalls, then Resume.',
+        llmFixTokenBurn: 'Pause the session; if this is a legitimate long task, raise llmWatch.tokenBudget or tokenCalls, then Resume.',
+        llmFixStalled: 'Pause the session, check whether the network or provider is stuck, then Resume.',
+        llmSolveHint: 'Resolve immediately pauses later model calls in that session; Resume will appear under Paused sessions above.',
+        llmSecondsUnit: 's',
         llmPaused: 'Paused until resumed',
         llmRunning: 'Running',
         llmIdle: 'Idle',
@@ -439,13 +471,16 @@ window.__ModuleLoader__.load({
 .pum-switch.is-on .pum-switch-track { border-color:var(--dsw-alias-brand-primary); background:var(--dsw-alias-bg-layer-1); }
 .pum-switch-thumb { position:absolute; top:1px; left:1px; width:12px; height:12px; border-radius:50%; background:var(--dsw-alias-label-secondary); transition:transform 160ms ease-in-out, background 160ms ease-in-out; }
 .pum-switch.is-on .pum-switch-thumb { transform:translateX(12px); background:var(--dsw-alias-brand-primary); }
-.pum-llm-alerts { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; max-height:220px; overflow:auto; }
+.pum-llm-alerts { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; max-height:360px; overflow:auto; }
 .pum-llm-alert { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px; padding:6px 0; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px; }
 .pum-llm-alert:first-child { border-top:0; }
 .pum-llm-alert-time { color:var(--dsw-alias-label-secondary); }
 .pum-llm-alert-reason { color:var(--dsw-alias-state-error-primary); }
 .pum-llm-alert-meta { color:var(--dsw-alias-label-secondary); }
 .pum-llm-alert-session { font-weight:500; overflow-wrap:anywhere; }
+.pum-llm-alert-action { margin-left:auto; }
+.pum-llm-alert-detail { flex-basis:100%; display:flex; align-items:flex-start; gap:6px; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:1.45; }
+.pum-llm-alert-label { flex:none; color:var(--dsw-alias-label-primary); font-weight:500; }
 .pum-llm-pauses { display:flex; flex-direction:column; gap:6px; }
 .pum-llm-pause { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:6px 0; border-top:1px solid var(--dsw-alias-border-l1); font-size:12px; }
 .pum-llm-pause:first-child { border-top:0; }
@@ -661,6 +696,38 @@ window.__ModuleLoader__.load({
         }).join(' · ')
       }
 
+      function llmAlertCause(alert, t) {
+        const reasons = Array.isArray(alert?.reasons) ? alert.reasons : []
+        const parts = []
+        if (reasons.includes('no_progress')) {
+          parts.push(`${alert.attempts ?? 0} ${t('llmCallsWord')} · ${t('llmNoProgressDetail')}`)
+        }
+        if (reasons.includes('idle_burn')) parts.push(t('llmIdleBurnDetail'))
+        if (reasons.includes('token_burn')) {
+          parts.push(`${alert.totalTokens ?? 0} ${t('llmTokensWord')} · ${t('llmTokenBurnDetail')}`)
+        }
+        if (reasons.includes('stalled')) {
+          const ms = alert.stall?.longestMs ?? alert.stall?.thresholdMs ?? alert.thresholds?.stallMs
+          const seconds = typeof ms === 'number' && Number.isFinite(ms) && ms > 0
+            ? Math.max(1, Math.ceil(ms / 1000))
+            : null
+          parts.push(seconds === null
+            ? t('llmStalledDetail')
+            : `${seconds} ${t('llmSecondsUnit')} · ${t('llmStalledDetail')}`)
+        }
+        return parts.join(' · ')
+      }
+
+      function llmAlertFix(alert, t) {
+        const reasons = Array.isArray(alert?.reasons) ? alert.reasons : []
+        const fixes = []
+        if (reasons.includes('no_progress')) fixes.push(t('llmFixNoProgress'))
+        if (reasons.includes('idle_burn')) fixes.push(t('llmFixIdleBurn'))
+        if (reasons.includes('token_burn')) fixes.push(t('llmFixTokenBurn'))
+        if (reasons.includes('stalled')) fixes.push(t('llmFixStalled'))
+        return [...new Set(fixes)].join(' ')
+      }
+
       function llmAlertSummary(alert, t) {
         const session = typeof alert.sessionLabel === 'string' && alert.sessionLabel.length > 0
           ? alert.sessionLabel
@@ -847,6 +914,7 @@ window.__ModuleLoader__.load({
         const [notificationPermission, setNotificationPermission] = useState(() => readNotificationPermission())
         const [llmSettingsBusy, setLlmSettingsBusy] = useState(false)
         const [llmResuming, setLlmResuming] = useState(() => new Set())
+        const [llmPausing, setLlmPausing] = useState(() => new Set())
         const overview = useOverview(ctx, attempt)
         const data = overview.data
         const plugins = Array.isArray(data?.plugins) ? data.plugins : []
@@ -1159,6 +1227,7 @@ window.__ModuleLoader__.load({
           const autoPause = llm.preferences?.autoPause === true
           const windowStats = llm.window ?? { calls: 0, tokens: 0 }
           const activeSessions = sessions.filter(session => session.running === true && session.paused !== true).length
+          const pausedIds = new Set(pauses.map(pause => pause.sessionId))
           const unavailable = llm.available !== true || llm.enabled !== true
           const notifyLabel = notificationPermission === 'granted'
             ? t('llmNotifyTest')
@@ -1269,6 +1338,27 @@ window.__ModuleLoader__.load({
             }
           }
 
+          async function pauseFromAlert(sessionId) {
+            setLlmPausing(previous => {
+              const next = new Set(previous)
+              next.add(sessionId)
+              return next
+            })
+            setActionFeedback(null)
+            try {
+              await postMonitorJson('__plugin-usage/llm/pause', { sessionId })
+              refresh()
+            } catch (error) {
+              setActionFeedback({ tone: 'error', message: `${t('llmPauseFailed')}: ${error?.message || String(error)}` })
+            } finally {
+              setLlmPausing(previous => {
+                const next = new Set(previous)
+                next.delete(sessionId)
+                return next
+              })
+            }
+          }
+
           const header = h('div', { className: 'pum-section-head' },
             h('h3', { className: 'pum-section-title' }, t('llmTitle')),
             h('span', { className: 'pum-section-hint' }, t('llmHint')),
@@ -1329,15 +1419,35 @@ window.__ModuleLoader__.load({
             content.push(h('div', { className: 'pum-muted', key: 'no-alerts' },
               sessions.length === 0 ? t('llmEmpty') : t('llmNoAlerts')))
           } else {
-            content.push(h('ul', { className: 'pum-llm-alerts', key: 'alerts' }, llmAlerts.map(alert => h('li', {
-              className: 'pum-llm-alert',
-              key: alert.id,
-            },
-              h('span', { className: 'pum-llm-alert-time' }, formatTime(alert.createdAt, locale)),
-              h('span', { className: 'pum-llm-alert-session' }, alert.sessionLabel ?? alert.sessionId ?? '—'),
-              h('span', { className: 'pum-llm-alert-reason' }, llmReasonsText(alert.reasons, t)),
-              h('span', { className: 'pum-llm-alert-meta' }, `${alert.attempts ?? 0} ${t('llmCallsWord')} · ${alert.totalTokens ?? 0} ${t('llmTokensWord')}${alert.partialUsage ? ` · ${t('llmUsagePartial')}` : ''}`),
-            ))))
+            content.push(h('div', { className: 'pum-muted pum-llm-hint', key: 'solve-hint' }, t('llmSolveHint')))
+            content.push(h('ul', { className: 'pum-llm-alerts', key: 'alerts' }, llmAlerts.map(alert => {
+              const paused = pausedIds.has(alert.sessionId)
+              const pausing = llmPausing.has(alert.sessionId)
+              return h('li', {
+                className: 'pum-llm-alert',
+                key: alert.id,
+              },
+                h('span', { className: 'pum-llm-alert-time' }, formatTime(alert.createdAt, locale)),
+                h('span', { className: 'pum-llm-alert-session' }, alert.sessionLabel ?? alert.sessionId ?? '—'),
+                h('span', { className: 'pum-llm-alert-reason' }, llmReasonsText(alert.reasons, t)),
+                h('span', { className: 'pum-llm-alert-meta' }, `${alert.attempts ?? 0} ${t('llmCallsWord')} · ${alert.totalTokens ?? 0} ${t('llmTokensWord')}${alert.partialUsage ? ` · ${t('llmUsagePartial')}` : ''}`),
+                h('button', {
+                  type: 'button',
+                  className: 'pum-btn pum-llm-alert-action',
+                  disabled: pausing || paused,
+                  'aria-busy': pausing,
+                  onClick: () => { void pauseFromAlert(alert.sessionId) },
+                }, paused ? t('llmPausedShort') : pausing ? t('llmSolving') : t('llmPauseAction')),
+                h('div', { className: 'pum-llm-alert-detail' },
+                  h('span', { className: 'pum-llm-alert-label' }, t('llmCauseLabel')),
+                  h('span', null, llmAlertCause(alert, t)),
+                ),
+                h('div', { className: 'pum-llm-alert-detail' },
+                  h('span', { className: 'pum-llm-alert-label' }, t('llmFixLabel')),
+                  h('span', null, llmAlertFix(alert, t)),
+                ),
+              )
+            })))
           }
           if (sessions.length > 0) {
             content.push(h('details', { className: 'pum-rows', key: 'sessions' },
