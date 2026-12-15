@@ -13,6 +13,7 @@ import {
   createResumeHandler,
   createToggleHandler,
   createIgnoreHandler,
+  createUninstallHandler,
   createLlmFeedHandler,
   createLlmSettingsHandler,
   createLlmResumeHandler,
@@ -305,6 +306,22 @@ export async function apply(ctx, rawConfig = {}) {
     return result
   }
 
+  async function uninstallBundle(name) {
+    const pluginManager = ctx.get('pluginManager')
+    if (pluginManager === undefined || typeof pluginManager.removeBundle !== 'function') {
+      throw new Error('Plugin manager is not available')
+    }
+    if (name === '@local/plugin-usage-monitor') {
+      throw new Error('The monitor cannot uninstall itself from its own page')
+    }
+    const target = inventory.plugins.find(plugin => plugin.name === name)
+    if (target === undefined) throw new Error('Unknown plugin bundle')
+    if (target.removable !== true) throw new Error('Plugin bundle is not removable')
+    const result = await pluginManager.removeBundle(name)
+    await refreshInventory()
+    return result
+  }
+
   async function setPluginIgnored(name, ignored) {
     if (!inventory.plugins.some(plugin => plugin.name === name)) throw new Error('Unknown plugin bundle')
     const names = new Set(Array.isArray(state.ignoredSuspiciousPlugins) ? state.ignoredSuspiciousPlugins : [])
@@ -459,6 +476,12 @@ export async function apply(ctx, rawConfig = {}) {
       auth: 'required',
       handler: createIgnoreHandler(setPluginIgnored),
     }), 'plugin-usage-monitor: ignore route')
+    ctx.effect(() => webServer.register({
+      kind: 'exact',
+      path: '/__plugin-usage/uninstall',
+      auth: 'required',
+      handler: createUninstallHandler(uninstallBundle),
+    }), 'plugin-usage-monitor: uninstall route')
     ctx.effect(() => webServer.register({
       kind: 'exact',
       path: '/__plugin-usage/llm/feed',

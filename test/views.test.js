@@ -348,3 +348,20 @@ test('plugin views include detected feature overlap groups', () => {
     'dsh-game-material-master',
   ])
 })
+
+test('plugin views expose whether the plugin manager can remove the bundle', () => {
+  const result = buildPluginViews({
+    bundles: [
+      makeBundle('@test/removable', { removable: true }),
+      makeBundle('@test/protected'),
+    ],
+    plugins: [],
+    owners: {},
+    toolNames: [],
+    state: createState(1),
+    config,
+    now: 1,
+  })
+  assert.equal(viewOf(result, '@test/removable').removable, true)
+  assert.equal(viewOf(result, '@test/protected').removable, false)
+})

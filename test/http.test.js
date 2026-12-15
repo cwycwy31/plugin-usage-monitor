@@ -5,6 +5,7 @@ import {
   createResumeHandler,
   createToggleHandler,
   createIgnoreHandler,
+  createUninstallHandler,
   createLlmFeedHandler,
   createLlmSettingsHandler,
   createLlmResumeHandler,
@@ -170,6 +171,41 @@ test('ignore turns a state-update failure into a JSON 500 without a stack', asyn
   assert.equal(res.statusCode, 500)
   assert.deepEqual(res.json, { ok: false, error: 'ignore_failed' })
   assert.equal(res.body.includes('smoke stack'), false)
+  assert.equal(res.ended, true)
+})
+
+test('uninstall validates fields and forwards removal result', async () => {
+  const calls = []
+  const handler = createUninstallHandler(async name => {
+    calls.push(name)
+    return { application: 'applied', target: name }
+  })
+  for (const [method, body, status] of [
+    ['GET', undefined, 405],
+    ['POST', {}, 400],
+    ['POST', { name: '' }, 400],
+    ['POST', { name: 3 }, 400],
+  ]) {
+    const res = mockResponse()
+    await handler(mockRequest(method, body), res)
+    assert.equal(res.statusCode, status)
+    assert.equal(res.ended, true)
+  }
+  assert.deepEqual(calls, [])
+  const ok = mockResponse()
+  await handler(mockRequest('POST', { name: '@test/a' }), ok)
+  assert.equal(ok.statusCode, 200)
+  assert.deepEqual(ok.json, { ok: true, result: { application: 'applied', target: '@test/a' } })
+  assert.deepEqual(calls, ['@test/a'])
+})
+
+test('uninstall turns a removal failure into a JSON 500 without a stack', async () => {
+  const handler = createUninstallHandler(async () => { throw new Error('secret stack') })
+  const res = mockResponse()
+  await handler(mockRequest('POST', { name: '@test/a' }), res)
+  assert.equal(res.statusCode, 500)
+  assert.deepEqual(res.json, { ok: false, error: 'uninstall_failed' })
+  assert.equal(res.body.includes('secret stack'), false)
   assert.equal(res.ended, true)
 })
 

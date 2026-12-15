@@ -129,6 +129,13 @@ window.__ModuleLoader__.load({
         ignoreHint: '忽略后不显示这个插件的疑似异常标记；不会停用插件，也不会关闭工具刹车和告警。',
         ignoreFailed: '更新忽略状态失败',
         ignoreTimeout: '更新忽略状态超时，请重试。',
+        uninstall: '卸载',
+        confirmUninstall: '确认卸载',
+        uninstalling: '正在卸载…',
+        uninstallHint: '会从当前 profile 移除这个插件包并停止它；不会清除历史使用统计。',
+        uninstallFailed: '卸载插件失败',
+        uninstallTimeout: '卸载请求超时，请稍后确认插件状态。',
+        uninstallRestartRequired: '卸载已应用，但需要重启 DSH 才能完全清理。',
         toggleRestartRequired: '更改已保存，但需要重启 DSH 才能完全生效。',
         llmTitle: '模型调用',
         llmHint: '看门狗监控模型请求，不只是工具调用。',
@@ -339,6 +346,13 @@ window.__ModuleLoader__.load({
         ignoreHint: 'Hides the suspicious marker for this plugin; the plugin stays enabled and tool brakes and alerts still apply.',
         ignoreFailed: 'Could not update the ignore state',
         ignoreTimeout: 'The ignore request timed out. Try again.',
+        uninstall: 'Uninstall',
+        confirmUninstall: 'Confirm uninstall',
+        uninstalling: 'Uninstalling…',
+        uninstallHint: 'Removes this plugin package from the current profile and stops it; historical usage statistics are kept.',
+        uninstallFailed: 'Could not uninstall the plugin',
+        uninstallTimeout: 'The uninstall request timed out. Check the plugin state.',
+        uninstallRestartRequired: 'Uninstall applied; restart DSH to finish cleanup.',
         toggleRestartRequired: 'The change was saved, but DSH needs a restart to finish applying it.',
         llmTitle: 'Model calls',
         llmHint: 'The watchdog watches model requests, not only tool calls.',
@@ -1140,6 +1154,7 @@ window.__ModuleLoader__.load({
         const [resumeError, setResumeError] = useState(null)
         const [toggling, setToggling] = useState(() => new Set())
         const [ignoring, setIgnoring] = useState(() => new Set())
+        const [uninstalling, setUninstalling] = useState(() => new Set())
         const [actionFeedback, setActionFeedback] = useState(null)
         const [showUnattributed, setShowUnattributed] = useState(false)
         const [notificationPermission, setNotificationPermission] = useState(() => readNotificationPermission())
@@ -1148,6 +1163,7 @@ window.__ModuleLoader__.load({
         const [llmCopiedId, setLlmCopiedId] = useState(null)
         const [pluginCopiedName, setPluginCopiedName] = useState(null)
         const [llmConfirmDisable, setLlmConfirmDisable] = useState(null)
+        const [uninstallConfirm, setUninstallConfirm] = useState(null)
         const overview = useOverview(ctx, attempt)
         const data = overview.data
         const plugins = Array.isArray(data?.plugins) ? data.plugins : []
@@ -1364,6 +1380,70 @@ window.__ModuleLoader__.load({
           }
         }
 
+        async function uninstallPlugin(plugin) {
+          const key = plugin.name
+          setUninstalling(previous => {
+            const next = new Set(previous)
+            next.add(key)
+            return next
+          })
+          setActionFeedback(null)
+          const controller = new AbortController()
+          let timedOut = false
+          const timeout = setTimeout(() => {
+            timedOut = true
+            controller.abort()
+          }, 120000)
+          try {
+            const uninstallUrl = new URL('__plugin-usage/uninstall', document.baseURI).toString()
+            const response = await fetch(uninstallUrl, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ name: key }),
+              signal: controller.signal,
+            })
+            let body = null
+            try {
+              body = await response.json()
+            } catch {
+              // The HTTP status is enough when the body is not JSON.
+            }
+            if (!response.ok) {
+              const detail = typeof body?.error === 'string' ? ` · ${body.error}` : ''
+              throw new Error(`${t('uninstallFailed')} · HTTP ${response.status}${detail}`)
+            }
+            const result = body?.result
+            if (result?.application === 'failed' || result?.application === 'overridden' || result?.application === 'cancelled') {
+              const errorDetail = typeof result.error?.diagnostic === 'string' && result.error.diagnostic.length > 0
+                ? result.error.diagnostic
+                : (typeof result.error?.code === 'string' ? result.error.code : '')
+              const warningDetail = Array.isArray(result.warnings) && result.warnings.length > 0 ? result.warnings[0] : ''
+              const detail = errorDetail || warningDetail
+              throw new Error(`${t('uninstallFailed')} · ${result.application}${detail ? ` · ${detail}` : ''}`)
+            }
+            if (result?.application === 'restart-required') {
+              setActionFeedback({ tone: 'warn', message: t('uninstallRestartRequired') })
+            }
+            setUninstallConfirm(null)
+            refresh()
+            setTimeout(refresh, 1200)
+          } catch (error) {
+            if (error?.name === 'AbortError') {
+              if (timedOut) setActionFeedback({ tone: 'error', message: t('uninstallTimeout') })
+            } else {
+              setActionFeedback({ tone: 'error', message: error?.message || String(error) })
+            }
+          } finally {
+            clearTimeout(timeout)
+            setUninstalling(previous => {
+              const next = new Set(previous)
+              next.delete(key)
+              return next
+            })
+          }
+        }
+
         function toolChip(tool) {
           const tone = tool.highErrors === true ? ' pum-tool-high' : tool.slow === true ? ' pum-tool-low' : ''
           const lastUsed = tool.lastUsedAt === null || tool.lastUsedAt === undefined
@@ -1507,6 +1587,9 @@ window.__ModuleLoader__.load({
           const pluginId = pluginAnchorId(plugin.name)
           const calls = plugin.calls ?? 0
           const ignored = plugin.ignored === true
+          const canUninstall = plugin.removable === true && plugin.name !== '@local/plugin-usage-monitor'
+          const uninstallBusy = uninstalling.has(plugin.name)
+          const confirmingUninstall = uninstallConfirm === plugin.name
           const showIssues = issues.length > 0 && !ignored
           const suggestion = ignored ? null : suggestionFor(plugin)
           const badRecent = (plugin.recentCalls ?? 0) >= alertConfig.minCalls
@@ -1596,6 +1679,34 @@ window.__ModuleLoader__.load({
                   'aria-busy': toggling.has(plugin.name),
                   onClick: () => { void toggleBundle(plugin) },
                 }, toggling.has(plugin.name) ? t('toggling') : (plugin.enabled === true ? t('disablePlugin') : t('enablePlugin'))),
+                canUninstall
+                  ? (confirmingUninstall
+                    ? [
+                      h('button', {
+                        type: 'button',
+                        key: 'confirm',
+                        className: 'pum-btn',
+                        disabled: uninstallBusy,
+                        'aria-busy': uninstallBusy,
+                        title: t('uninstallHint'),
+                        onClick: () => { void uninstallPlugin(plugin) },
+                      }, uninstallBusy ? t('uninstalling') : t('confirmUninstall')),
+                      h('button', {
+                        type: 'button',
+                        key: 'cancel',
+                        className: 'pum-btn',
+                        disabled: uninstallBusy,
+                        onClick: () => setUninstallConfirm(null),
+                      }, t('llmCancel')),
+                    ]
+                    : h('button', {
+                      type: 'button',
+                      key: 'uninstall',
+                      className: 'pum-btn',
+                      title: t('uninstallHint'),
+                      onClick: () => setUninstallConfirm(plugin.name),
+                    }, t('uninstall')))
+                  : null,
               ),
             ),
           )
