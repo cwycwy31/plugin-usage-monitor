@@ -4,6 +4,7 @@ import {
   createOverviewHandler,
   createResumeHandler,
   createToggleHandler,
+  createIgnoreHandler,
   createLlmFeedHandler,
   createLlmSettingsHandler,
   createLlmResumeHandler,
@@ -133,6 +134,41 @@ test('toggle turns a plugin manager failure into a JSON 500 without a stack', as
   assert.equal(res.statusCode, 500)
   assert.equal(res.json.ok, false)
   assert.equal(res.json.error, 'toggle_failed')
+  assert.equal(res.body.includes('smoke stack'), false)
+  assert.equal(res.ended, true)
+})
+
+test('ignore validates fields and forwards the ignored switch', async () => {
+  const calls = []
+  const handler = createIgnoreHandler(async (name, ignored) => {
+    calls.push({ name, ignored })
+  })
+  for (const [method, body, status] of [
+    ['GET', undefined, 405],
+    ['POST', {}, 400],
+    ['POST', { name: 'x' }, 400],
+    ['POST', { name: 'x', ignored: 'yes' }, 400],
+    ['POST', { name: '', ignored: true }, 400],
+  ]) {
+    const res = mockResponse()
+    await handler(mockRequest(method, body), res)
+    assert.equal(res.statusCode, status)
+    assert.equal(res.ended, true)
+  }
+  assert.deepEqual(calls, [])
+  const ok = mockResponse()
+  await handler(mockRequest('POST', { name: '@test/a', ignored: true }), ok)
+  assert.equal(ok.statusCode, 200)
+  assert.deepEqual(ok.json, { ok: true })
+  assert.deepEqual(calls, [{ name: '@test/a', ignored: true }])
+})
+
+test('ignore turns a state-update failure into a JSON 500 without a stack', async () => {
+  const handler = createIgnoreHandler(async () => { throw new Error('smoke stack') })
+  const res = mockResponse()
+  await handler(mockRequest('POST', { name: '@test/a', ignored: true }), res)
+  assert.equal(res.statusCode, 500)
+  assert.deepEqual(res.json, { ok: false, error: 'ignore_failed' })
   assert.equal(res.body.includes('smoke stack'), false)
   assert.equal(res.ended, true)
 })

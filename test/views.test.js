@@ -307,3 +307,27 @@ test('plugin card descriptions prefer known Chinese summaries and keep untransla
   assert.equal(viewOf(result, '@test/english').description, 'A plugin described only in English.')
   assert.equal(viewOf(result, '@test/chinese').description, '本来就有中文说明')
 })
+
+test('ignored suspicious plugins are excluded from the suspicious summary count', () => {
+  const state = createState(1000)
+  for (let i = 0; i < 5; i += 1) {
+    recordCall(state, { tool: 'alpha', at: 1000 + i, durationMs: 1, error: true })
+  }
+  const base = {
+    bundles: [makeBundle('@test/a')],
+    plugins: [makePlugin('@test/a')],
+    owners: { alpha: '@test/a' },
+    toolNames: ['alpha'],
+    state,
+    config,
+    now: 1006,
+  }
+  const active = buildPluginViews(base)
+  const ignored = buildPluginViews({ ...base, ignoredSuspiciousPlugins: ['@test/a'] })
+  assert.equal(viewOf(active, '@test/a').suspicious, true)
+  assert.equal(viewOf(active, '@test/a').ignored, false)
+  assert.equal(active.summary.suspicious, 1)
+  assert.equal(viewOf(ignored, '@test/a').suspicious, true)
+  assert.equal(viewOf(ignored, '@test/a').ignored, true)
+  assert.equal(ignored.summary.suspicious, 0)
+})

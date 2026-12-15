@@ -122,6 +122,12 @@ window.__ModuleLoader__.load({
         toggleFailed: '切换插件状态失败',
         toggleDenied: '没有权限启用/停用插件，请刷新页面或重新登录。',
         toggleTimeout: '启用/停用请求超时，请重试。',
+        ignore: '忽略',
+        unignore: '取消忽略',
+        ignored: '已忽略',
+        ignoreHint: '忽略后不显示这个插件的疑似异常标记；不会停用插件，也不会关闭工具刹车和告警。',
+        ignoreFailed: '更新忽略状态失败',
+        ignoreTimeout: '更新忽略状态超时，请重试。',
         toggleRestartRequired: '更改已保存，但需要重启 DSH 才能完全生效。',
         llmTitle: '模型调用',
         llmHint: '看门狗监控模型请求，不只是工具调用。',
@@ -317,6 +323,12 @@ window.__ModuleLoader__.load({
         toggleFailed: 'Could not change the plugin state',
         toggleDenied: 'You cannot enable or disable plugins. Refresh the page or sign in again.',
         toggleTimeout: 'The enable/disable request timed out. Try again.',
+        ignore: 'Ignore',
+        unignore: 'Unignore',
+        ignored: 'Ignored',
+        ignoreHint: 'Hides the suspicious marker for this plugin; the plugin stays enabled and tool brakes and alerts still apply.',
+        ignoreFailed: 'Could not update the ignore state',
+        ignoreTimeout: 'The ignore request timed out. Try again.',
         toggleRestartRequired: 'The change was saved, but DSH needs a restart to finish applying it.',
         llmTitle: 'Model calls',
         llmHint: 'The watchdog watches model requests, not only tool calls.',
@@ -1102,6 +1114,7 @@ window.__ModuleLoader__.load({
         const [resuming, setResuming] = useState(() => new Set())
         const [resumeError, setResumeError] = useState(null)
         const [toggling, setToggling] = useState(() => new Set())
+        const [ignoring, setIgnoring] = useState(() => new Set())
         const [actionFeedback, setActionFeedback] = useState(null)
         const [showUnattributed, setShowUnattributed] = useState(false)
         const [notificationPermission, setNotificationPermission] = useState(() => readNotificationPermission())
@@ -1123,7 +1136,7 @@ window.__ModuleLoader__.load({
         }
         const filteredPlugins = useMemo(() => plugins.filter(plugin => {
           if (filter === 'unused') return plugin.verdict === 'unused'
-          if (filter === 'suspicious') return plugin.suspicious === true
+          if (filter === 'suspicious') return plugin.suspicious === true && plugin.ignored !== true
           if (filter === 'no_tools') return plugin.verdict === 'no_tools'
           if (filter === 'unknown') return plugin.verdict === 'unknown'
           return true
@@ -1253,6 +1266,57 @@ window.__ModuleLoader__.load({
           } finally {
             clearTimeout(timeout)
             setToggling(previous => {
+              const next = new Set(previous)
+              next.delete(key)
+              return next
+            })
+          }
+        }
+
+        async function toggleIgnore(plugin) {
+          const key = plugin.name
+          const targetIgnored = plugin.ignored !== true
+          setIgnoring(previous => {
+            const next = new Set(previous)
+            next.add(key)
+            return next
+          })
+          setActionFeedback(null)
+          const controller = new AbortController()
+          let timedOut = false
+          const timeout = setTimeout(() => {
+            timedOut = true
+            controller.abort()
+          }, 30000)
+          try {
+            const ignoreUrl = new URL('__plugin-usage/ignore', document.baseURI).toString()
+            const response = await fetch(ignoreUrl, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ name: key, ignored: targetIgnored }),
+              signal: controller.signal,
+            })
+            if (!response.ok) {
+              let body = null
+              try {
+                body = await response.json()
+              } catch {
+                // The HTTP status is enough when the body is not JSON.
+              }
+              const detail = typeof body?.error === 'string' ? ` · ${body.error}` : ''
+              throw new Error(`${t('ignoreFailed')} · HTTP ${response.status}${detail}`)
+            }
+            refresh()
+          } catch (error) {
+            if (error?.name === 'AbortError') {
+              if (timedOut) setActionFeedback({ tone: 'error', message: t('ignoreTimeout') })
+            } else {
+              setActionFeedback({ tone: 'error', message: error?.message || String(error) })
+            }
+          } finally {
+            clearTimeout(timeout)
+            setIgnoring(previous => {
               const next = new Set(previous)
               next.delete(key)
               return next
@@ -1402,7 +1466,9 @@ window.__ModuleLoader__.load({
           const issues = Array.isArray(plugin.issues) ? plugin.issues : []
           const pluginId = `pum-${plugin.name.replace(/[^A-Za-z0-9_-]/g, '-')}`
           const calls = plugin.calls ?? 0
-          const suggestion = suggestionFor(plugin)
+          const ignored = plugin.ignored === true
+          const showIssues = issues.length > 0 && !ignored
+          const suggestion = ignored ? null : suggestionFor(plugin)
           const badRecent = (plugin.recentCalls ?? 0) >= alertConfig.minCalls
             && (plugin.recentErrorRate ?? 0) * 100 > alertConfig.errorRatePercent
           const status = plugin.status ?? 'unknown'
@@ -1413,7 +1479,8 @@ window.__ModuleLoader__.load({
           else if (plugin.verdict === 'unused') badges.push(badge(t('verdictUnused'), 'warn'))
           else if (plugin.verdict === 'unknown') badges.push(badge(t('verdictUnknown'), 'warn'))
           else if (plugin.verdict === 'no_tools') badges.push(badge(t('verdictNoTools'), 'muted'))
-          if (plugin.suspicious === true) badges.push(badge(t('suspicious'), 'error'))
+          if (plugin.suspicious === true && !ignored) badges.push(badge(t('suspicious'), 'error'))
+          if (ignored) badges.push(badge(t('ignored'), 'muted'))
 
           return h('article', { className: 'pum-card', key: plugin.name },
             h('div', { className: 'pum-card-head' },
@@ -1427,7 +1494,7 @@ window.__ModuleLoader__.load({
               h('div', { className: 'pum-badges' }, badges),
             ),
             plugin.description ? h('p', { className: 'pum-desc', title: plugin.description }, plugin.description) : null,
-            issues.length > 0 ? h('div', { className: 'pum-issues', role: 'group', 'aria-label': t('issueTitle') },
+            showIssues ? h('div', { className: 'pum-issues', role: 'group', 'aria-label': t('issueTitle') },
               h('div', { className: 'pum-issues-title' }, t('issueTitle')),
               h('ul', null, issues.map((issue, index) =>
                 h('li', { key: `${issue.kind ?? 'issue'}-${index}` }, describeIssue(issue)),
@@ -1464,11 +1531,19 @@ window.__ModuleLoader__.load({
             h('div', { className: 'pum-card-actions' },
               suggestion !== null ? h('div', { className: 'pum-hint' }, suggestion) : null,
               h('div', { className: 'pum-card-buttons' },
-                issues.length > 0 ? h('button', {
+                showIssues ? h('button', {
                   type: 'button',
                   className: 'pum-btn',
                   onClick: () => { void copyPluginIssue(plugin) },
                 }, pluginCopiedName === plugin.name ? t('llmCopiedShort') : t('pluginCopyIssueAction')) : null,
+                (plugin.suspicious === true || ignored) ? h('button', {
+                  type: 'button',
+                  className: 'pum-btn',
+                  disabled: ignoring.has(plugin.name),
+                  'aria-busy': ignoring.has(plugin.name),
+                  title: ignored ? undefined : t('ignoreHint'),
+                  onClick: () => { void toggleIgnore(plugin) },
+                }, ignored ? t('unignore') : t('ignore')) : null,
                 openPackage !== null ? h('button', {
                   type: 'button',
                   className: 'pum-btn',

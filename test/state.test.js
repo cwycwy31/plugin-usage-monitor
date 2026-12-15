@@ -113,12 +113,22 @@ test('a wrong-typed tool field is repaired and reported', async () => {
 
 test('createState includes an LLM feed state', () => {
   const s = createState(1000)
+  assert.deepEqual(s.ignoredSuspiciousPlugins, [])
   assert.match(s.llm.feedId, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
   assert.equal(s.llm.nextAlertId, 1)
   assert.deepEqual(s.llm.sessions, {})
   assert.deepEqual(s.llm.alerts, [])
   assert.deepEqual(s.llm.pauses, [])
   assert.deepEqual(s.llm.preferences, { autoPause: false })
+})
+
+test('normalizeState keeps unique ignored suspicious plugin names', () => {
+  const raw = {
+    ...createState(1000),
+    ignoredSuspiciousPlugins: ['@test/a', '', 7, '@test/a', '@test/b'],
+  }
+  const s = normalizeState(raw, 1000)
+  assert.deepEqual(s.ignoredSuspiciousPlugins, ['@test/a', '@test/b'])
 })
 
 test('normalizeState keeps valid LLM aggregates, alerts, pauses, and preferences', () => {

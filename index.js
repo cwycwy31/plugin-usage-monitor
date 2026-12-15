@@ -12,6 +12,7 @@ import {
   createOverviewHandler,
   createResumeHandler,
   createToggleHandler,
+  createIgnoreHandler,
   createLlmFeedHandler,
   createLlmSettingsHandler,
   createLlmResumeHandler,
@@ -250,6 +251,7 @@ export async function apply(ctx, rawConfig = {}) {
       state,
       config,
       now: Date.now(),
+      ignoredSuspiciousPlugins: state.ignoredSuspiciousPlugins,
     })
     const llmCandidates = selectLlmCandidates(views.plugins, llmCandidateNames, {
       exclude: ['plugin-usage-monitor', '@local/plugin-usage-monitor'],
@@ -298,6 +300,16 @@ export async function apply(ctx, rawConfig = {}) {
     const result = await pluginManager.setBundleEnabled(name, enabled)
     scheduleRefresh()
     return result
+  }
+
+  async function setPluginIgnored(name, ignored) {
+    if (!inventory.plugins.some(plugin => plugin.name === name)) throw new Error('Unknown plugin bundle')
+    const names = new Set(Array.isArray(state.ignoredSuspiciousPlugins) ? state.ignoredSuspiciousPlugins : [])
+    if (ignored) names.add(name)
+    else names.delete(name)
+    state.ignoredSuspiciousPlugins = [...names].sort()
+    queueSave()
+    await refreshInventory()
   }
 
   ctx.effect(() => {
@@ -438,6 +450,12 @@ export async function apply(ctx, rawConfig = {}) {
       auth: 'required',
       handler: createToggleHandler(toggleBundle),
     }), 'plugin-usage-monitor: toggle route')
+    ctx.effect(() => webServer.register({
+      kind: 'exact',
+      path: '/__plugin-usage/ignore',
+      auth: 'required',
+      handler: createIgnoreHandler(setPluginIgnored),
+    }), 'plugin-usage-monitor: ignore route')
     ctx.effect(() => webServer.register({
       kind: 'exact',
       path: '/__plugin-usage/llm/feed',
