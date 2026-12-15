@@ -1,6 +1,6 @@
 # Plugin usage monitor
 
-Shows which installed DSH plugin bundles are actually used, which look suspicious, and pauses a failing tool in one Session when it starts looping.
+Shows which installed DSH plugin bundles are actually used, which look suspicious, pauses a failing tool in one Session when it starts looping, and watches model traffic for runaway token consumption.
 
 ## Where it is
 
@@ -13,6 +13,7 @@ Install this bundle in the current profile, reload the page, then open **Plugins
 - a collapsible list of tools that could not be attributed to a profile bundle;
 - tools currently paused by the monitor, with a **Resume** control;
 - recent loop, high-error-rate, and slow-call alerts.
+- a **Model calls** section with the rolling token/call window, model-call anomalies, per-session state, a desktop-notification control, and an **Auto-pause** switch.
 
 The monitor only shows the profile it is running in. It does not read other profiles.
 
@@ -20,11 +21,26 @@ The monitor only shows the profile it is running in. It does not read other prof
 
 The **Enable** / **Disable** button on a card calls DSH's plugin manager for that bundle; it is a real change, not a monitor-only toggle. The route is authorized like the overview, and the Host only accepts bundle names present in the current inventory. After a change the tab refreshes itself; a change that needs a DSH restart or a plugin-manager failure is reported in a banner at the top of the tab. The **Open plugin page** button switches to the Installed tab for the same bundle.
 
+## Model-call watchdog
+
+The watchdog observes DSH's `llm/stream` boundary, so it sees streaming model requests (including calls made inside a plugin that stay on DSH's model path), not just tool calls. For each session it keeps a rolling window, default 5 minutes, and creates a session-level alert when:
+
+- at least 5 model attempts happen with no durable session event (no progress) between them;
+- at least 3 attempts happen while that session has no running agent;
+- at least 8 attempts in the window report at least 300000 tokens;
+- an open model request has no finish after 120 seconds.
+
+Alerts are session-level. DSH does not put a plugin or bundle identity on a model call, so the monitor does not claim that a particular plugin caused an alert. `sessionStorage` keeps the model-call cursor per browser tab; `localStorage` plus Web Locks deduplicates desktop notifications across windows. A state reset gets a new feed id and the client re-baselines.
+
+The **Model calls** section shows the rolling window, recent alerts, paused sessions, and recent sessions. New alerts appear in an in-app `shell.overlay` notice and, after you allow desktop notifications in that section, as system notifications. The in-app notice and the poller load at app start, so the Usage tab does not have to be open. The first poll after enabling establishes a baseline; existing alerts are not replayed.
+
+**Auto-pause** is off by default. When switched on, any new model-call alert pauses further model requests for that session. The pause is sticky: it lasts until you press **Resume** or switch Auto-pause off. Other sessions continue. Manual Resume clears that session's rolling windows and cooldown, so it cannot immediately re-pause. Calls made outside DSH's model runtime are not affected.
+
 ## What is authoritative, and what is inferred
 
 - **Authoritative from DSH events:** tool call counts, errors, latency, last-used time, plugin row state and diagnostics, and tool exposure while the monitor is running. A tool that was used and later unregistered keeps its recorded calls in the card or in the unattributed list, marked as retired.
 - **Inferred:** which bundle owns a tool. DSH does not expose a tool's registering plugin, so the monitor scans each bundle package and its row-module packages for `tools.register(...)`, `defineTool({ name: "..." })`, tool-definition objects whose `name` sits near an `execute`, and local tool-name variables passed into `tools.register`. It intersects those names with tools currently registered in DSH plus tool names already present in the recorded statistics. Comments and test directories/files are skipped. Source scanning is read-only and bounded. A name inferred for two bundles is treated as ambiguous and not attributed. Tools created from a runtime manifest or another shape the scan does not recognize can still be missed; use `toolOwners` in config to correct or add ownership. A removed tool can still lose its owner if its source no longer contains the name and no override exists; its calls remain visible as unattributed.
-- **Not observable:** whether a plugin's UI was clicked, whether a skill or command was used, and background work outside the DSH tool pipeline. A bundle with no tool registration signals and no attributed tools is shown as **No observable tools**; an enabled bundle with tool signs that did not match a current tool is shown as **Ownership unresolved**. Neither is shown as unused. Disabled bundles are shown as disabled, not unused.
+- **Not observable:** whether a plugin's UI was clicked, whether a skill or command was used, and background work outside DSH's tool and model pipelines. A bundle with no tool registration signals and no attributed tools is shown as **No observable tools**; an enabled bundle with tool signs that did not match a current tool is shown as **Ownership unresolved**. Neither is shown as unused. Disabled bundles are shown as disabled, not unused.
 
 The card's **Combined last-20 error rate** (各工具近 20 次合计错误率) sums each attributed tool's own latest 20 calls; it is not the bundle's true last 20 calls across all tools. Suspicious-bundle flags use each tool's own last 20 calls.
 
@@ -59,6 +75,15 @@ Put a `config` mapping on the `plugin-usage-monitor` row in the profile's `cordi
       minCalls: 5
       errorRatePercent: 30
       slowMs: 10000
+    llmWatch:
+      enabled: true
+      windowMs: 300000
+      loopCalls: 5
+      idleCalls: 3
+      tokenCalls: 8
+      tokenBudget: 300000
+      stallMs: 120000
+      cooldownMs: 600000
     retentionDays: 30
     toolOwners:
       my_tool: my-plugin-bundle
@@ -70,6 +95,13 @@ Put a `config` mapping on the `plugin-usage-monitor` row in the profile's `cordi
 - `autoBrake.cooldownMs`: pause duration (1000–86400000 ms).
 - `alerts.minCalls` / `alerts.errorRatePercent`: recent-call sample and high-error threshold (last 20 calls per tool).
 - `alerts.slowMs`: a call slower than this flags the tool as slow.
+- `llmWatch.enabled`: set to `false` to turn off the model-call watchdog and its section.
+- `llmWatch.windowMs`: rolling window for model-call attempts, default 300000 ms (10000–3600000).
+- `llmWatch.loopCalls`: attempts in the window required for a no-progress alert (1–1000).
+- `llmWatch.idleCalls`: attempts in the window required for an idle-burn alert (1–1000).
+- `llmWatch.tokenCalls` / `llmWatch.tokenBudget`: attempts and reported tokens required for a token-burn alert.
+- `llmWatch.stallMs`: an open model call without a finish after this long is stalled, default 120000 ms (1000–3600000).
+- `llmWatch.cooldownMs`: minimum time between alerts for one session, default 600000 ms.
 - `retentionDays`: daily buckets and alerts older than this are pruned (1–365).
 - `toolOwners`: optional tool-name → bundle-package-name map; overrides inferred ownership.
 
@@ -77,7 +109,7 @@ Invalid values fall back to defaults; numeric values are clamped to the ranges a
 
 ## Data
 
-Stats are stored locally at `$DSH_HOME/plugin-usage-monitor/<profile>.json`. The profile name comes from `DSH_PROFILE`; if that is absent the monitor uses the `DSH_PROFILE_DIR` folder name, then falls back to `default`. `DSH_HOME` defaults to `~/.dsh`. If a Host process provides neither profile variable, profiles sharing that Host and home would share `default.json`. Nothing is uploaded. Raw tool arguments and results are never written; loop detection hashes them in memory only. Daily buckets are kept for `retentionDays`, totals and last-used times remain, and the newest 200 alerts are kept. A corrupt state file is replaced with a fresh one and the tab shows a warning.
+Stats are stored locally at `$DSH_HOME/plugin-usage-monitor/<profile>.json`. The profile name comes from `DSH_PROFILE`; if that is absent the monitor uses the `DSH_PROFILE_DIR` folder name, then falls back to `default`. `DSH_HOME` defaults to `~/.dsh`. If a Host process provides neither profile variable, profiles sharing that Host and home would share `default.json`. Nothing is uploaded. Raw tool arguments and results are never written; loop detection hashes them in memory only. Model-call data contains session ids, provider/model names, purposes, counts, token totals, reasons, and timestamps, never prompt or response text. LLM alerts, session aggregates, the Auto-pause preference, and active LLM pauses persist across Host restarts; rolling windows are per-process and the client feed cursor lives in the tab's `sessionStorage`. Daily buckets are kept for `retentionDays`, totals and last-used times remain, and the newest 200 tool and LLM alerts are kept. A corrupt state file is replaced with a fresh one and the tab shows a warning.
 
 ## Limitations
 
@@ -88,3 +120,7 @@ Stats are stored locally at `$DSH_HOME/plugin-usage-monitor/<profile>.json`. The
 - The monitor does not measure memory/CPU cost or count UI clicks.
 - The tab needs the Host route `/__plugin-usage/overview`; if it is unreachable, the tab shows a retryable error instead of an empty list.
 - Tool history is kept only through recorded statistics and source scanning; there is no durable per-tool ownership table independent of the bundle source.
+- Model-call alerts cannot identify a plugin package, and a model request a plugin sends directly outside DSH's model runtime is invisible to the watchdog and cannot be paused.
+- Token rules depend on provider-reported usage. When some calls omit usage, the token rule is evaluated over the reported subtotal as a lower bound and the alert marks the data partial.
+- Auto-pause can block new calls through DSH but cannot cancel a model request already in flight. It is an opt-in heuristic, not a guarantee against every token source.
+- Desktop notifications require permission and a running DSH client; the in-app notice is shown only while the app is open.
