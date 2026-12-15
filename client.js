@@ -2108,13 +2108,13 @@ window.__ModuleLoader__.load({
         }
 
         const stats = [
-          { key: 'enabled', label: t('summaryEnabled'), value: `${summary.enabled ?? 0} / ${summary.bundles ?? 0}`, tone: '' },
-          { key: 'unused', label: t('summaryUnused'), value: String(summary.unused ?? 0), tone: (summary.unused ?? 0) > 0 ? ' pum-stat-warn' : '', filter: 'unused' },
-          { key: 'suspicious', label: t('summarySuspicious'), value: String(summary.suspicious ?? 0), tone: (summary.suspicious ?? 0) > 0 ? ' pum-stat-error' : '', filter: 'suspicious' },
+          { key: 'enabled', label: t('summaryEnabled'), value: `${summary.enabled ?? 0} / ${summary.bundles ?? 0}`, tone: '', scrollTo: 'pum-plugin-cards' },
+          { key: 'unused', label: t('summaryUnused'), value: String(summary.unused ?? 0), tone: (summary.unused ?? 0) > 0 ? ' pum-stat-warn' : '', filter: 'unused', scrollTo: 'pum-plugin-cards' },
+          { key: 'suspicious', label: t('summarySuspicious'), value: String(summary.suspicious ?? 0), tone: (summary.suspicious ?? 0) > 0 ? ' pum-stat-error' : '', filter: 'suspicious', scrollTo: 'pum-plugin-cards' },
           { key: 'overlaps', label: t('summaryOverlaps'), value: String(featureOverlaps.length), tone: featureOverlaps.length > 0 ? ' pum-stat-warn' : '', scrollTo: featureOverlaps.length > 0 ? 'pum-feature-overlaps' : undefined },
-          { key: 'noTools', label: t('summaryNoTools'), value: String(summary.noTools ?? 0), tone: '', filter: 'no_tools' },
-          { key: 'unknown', label: t('summaryUnknown'), value: String(summary.unknown ?? 0), tone: (summary.unknown ?? 0) > 0 ? ' pum-stat-warn' : '', filter: 'unknown' },
-          { key: 'brakes', label: t('summaryBrakes'), value: String(brakes.length), tone: brakes.length > 0 ? ' pum-stat-warn' : '' },
+          { key: 'noTools', label: t('summaryNoTools'), value: String(summary.noTools ?? 0), tone: '', filter: 'no_tools', scrollTo: 'pum-plugin-cards' },
+          { key: 'unknown', label: t('summaryUnknown'), value: String(summary.unknown ?? 0), tone: (summary.unknown ?? 0) > 0 ? ' pum-stat-warn' : '', filter: 'unknown', scrollTo: 'pum-plugin-cards' },
+          { key: 'brakes', label: t('summaryBrakes'), value: String(brakes.length), tone: brakes.length > 0 ? ' pum-stat-warn' : '', scrollTo: 'pum-brakes' },
         ]
 
         const filters = [
@@ -2175,7 +2175,7 @@ window.__ModuleLoader__.load({
             'aria-pressed': filter === value,
             onClick: () => setFilter(value),
           }, label))) : null,
-          h('section', { className: 'pum-section' },
+          h('section', { className: 'pum-section', id: 'pum-brakes' },
             h('div', { className: 'pum-section-head' }, h('h3', { className: 'pum-section-title' }, t('brakesTitle'))),
             resumeError ? h('div', { className: 'pum-banner pum-banner-error', role: 'alert' }, resumeError.message) : null,
             brakes.length > 0 ? h('ul', { className: 'pum-brake-list' }, brakes.map(brake => {
@@ -2203,15 +2203,15 @@ window.__ModuleLoader__.load({
             })) : h('div', { className: 'pum-muted' }, t('noBrakes')),
           ),
           plugins.length === 0
-            ? h('div', { className: 'pum-empty' }, t('emptyPlugins'))
+            ? h('div', { className: 'pum-empty', id: 'pum-plugin-cards' }, t('emptyPlugins'))
             : filteredPlugins.length === 0
-              ? h('div', { className: 'pum-empty' },
+              ? h('div', { className: 'pum-empty', id: 'pum-plugin-cards' },
                 t('emptyFilter'),
                 filter !== 'all' ? h('div', null, h('button', {
                   type: 'button', className: 'pum-btn', onClick: () => setFilter('all'),
                 }, t('clearFilter'))) : null,
               )
-              : h('div', { className: 'pum-cards' }, filteredPlugins.map(pluginCard)),
+              : h('div', { className: 'pum-cards', id: 'pum-plugin-cards' }, filteredPlugins.map(pluginCard)),
           h('section', { className: 'pum-section' },
             h('div', { className: 'pum-section-head' },
               h('h3', { className: 'pum-section-title' }, t('unattributedTitle')),

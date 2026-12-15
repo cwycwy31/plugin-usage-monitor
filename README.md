@@ -7,6 +7,7 @@ Shows which installed DSH plugin bundles are actually used, which look suspiciou
 Install this bundle in the current profile, reload the page, then open **Plugins → Usage** (**Plugins → 使用情况** when the UI is in Chinese). The tab shows:
 
 - a summary of enabled/installed bundles, unused candidates, suspicious bundles, bundles with no observable tools, bundles whose tool ownership could not be resolved, and paused tools;
+- clickable summary cards: filter cards apply their filter and scroll to the plugin list, **Feature overlap** scrolls to its groups, **Enabled / installed** scrolls to the plugin list, and **Paused** scrolls to the paused-tools section;
 - one card per profile-installed bundle with its status, recent use, calls, errors, error rate, latency, and attributed tools;
 - an **What is wrong** block on flagged cards that names the exact cause: version requirement vs current DSH, the failed plugin row and its error, or the affected tool with its error rate / slow-call threshold;
 - a **Copy issue for AI to fix** button on cards with an **What is wrong** block that copies the plugin name/version, status, issue details, diagnostics, tool health, and the suggested next step;
