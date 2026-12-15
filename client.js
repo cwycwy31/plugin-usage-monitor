@@ -101,6 +101,19 @@ window.__ModuleLoader__.load({
         hintToolHealth: '疑似异常来自工具的近期错误或慢调用；打开插件页检查插件配置，必要时停用。',
         hintUnused: '自监测以来零调用；如果确认不需要，打开插件页停用或卸载。',
         hintUnknown: '工具归属未识别；可在配置里用 toolOwners 指定工具名→包名，或打开插件页确认它提供了什么。',
+        issueTitle: '异常在哪',
+        issueIncompatible: '版本不兼容',
+        issueBundleError: '插件包错误',
+        issueRowFailed: '插件行加载失败',
+        issueHighErrors: '错误率偏高',
+        issueSlow: '调用过慢',
+        issueTool: '工具',
+        issueRecentErrors: '最近错误',
+        issueThreshold: '阈值',
+        issueSlowest: '最慢',
+        issuePlugin: '插件',
+        issueRequires: '要求',
+        issueCurrent: '当前',
       },
       en: {
         tab: 'Usage',
@@ -196,6 +209,19 @@ window.__ModuleLoader__.load({
         hintToolHealth: 'This flag comes from recent tool errors or slow calls. Check the plugin configuration on its page, and disable it if needed.',
         hintUnused: 'No calls since monitoring began. If you do not need it, open the plugin page to disable or uninstall it.',
         hintUnknown: 'Tool ownership was not identified. Add tool-name → package entries under toolOwners in config, or open the plugin page to see what it provides.',
+        issueTitle: 'What is wrong',
+        issueIncompatible: 'Incompatible version',
+        issueBundleError: 'Bundle error',
+        issueRowFailed: 'Plugin row failed',
+        issueHighErrors: 'High error rate',
+        issueSlow: 'Slow call',
+        issueTool: 'tool',
+        issueRecentErrors: 'recent errors',
+        issueThreshold: 'threshold',
+        issueSlowest: 'slowest',
+        issuePlugin: 'plugin',
+        issueRequires: 'requires',
+        issueCurrent: 'current',
       },
     }
 
@@ -280,6 +306,10 @@ window.__ModuleLoader__.load({
 .pum-notes ul { margin:0; padding-left:18px; display:flex; flex-direction:column; gap:3px; }
 .pum-card-actions { display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-wrap:wrap; border-top:1px solid var(--dsw-alias-border-l1); padding-top:8px; }
 .pum-hint { flex:1 1 220px; color:var(--dsw-alias-label-secondary); font-size:12px; overflow-wrap:anywhere; }
+.pum-issues { border:1px solid var(--dsw-alias-state-error-primary); border-radius:8px; background:var(--dsw-alias-bg-layer-2); padding:10px 12px; display:flex; flex-direction:column; gap:6px; }
+.pum-issues-title { color:var(--dsw-alias-state-error-primary); font-size:12px; font-weight:600; line-height:1.4; }
+.pum-issues ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px; }
+.pum-issues li { margin:0; padding:0; color:var(--dsw-alias-label-primary); font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
 .pum-empty { border:1px dashed var(--dsw-alias-border-l2); border-radius:10px; padding:18px 14px; text-align:center; color:var(--dsw-alias-label-secondary); font-size:12px; }
 .pum-empty .pum-btn { margin-top:8px; }
 .pum-error-card { border:1px solid var(--dsw-alias-state-error-primary); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:10px; color:var(--dsw-alias-state-error-primary); background:var(--dsw-alias-bg-layer-2); overflow-wrap:anywhere; }
@@ -550,10 +580,38 @@ window.__ModuleLoader__.load({
           return null
         }
 
+        function describeIssue(issue) {
+          switch (issue.kind) {
+            case 'incompatible': {
+              const entries = Array.isArray(issue.entries) ? issue.entries : []
+              if (entries.length === 0) return t('issueIncompatible')
+              return entries.map(entry => {
+                const requirements = Object.entries(entry.requirements ?? {})
+                  .map(([key, value]) => `${key} ${value}`)
+                  .join('; ')
+                const version = entry.version ? ` ${entry.version}` : ''
+                return `${t('issueIncompatible')} · ${t('issuePlugin')} ${entry.name ?? '—'}${version} · ${t('issueRequires')} ${requirements || '—'} · ${t('issueCurrent')} DSH ${entry.runtimeVersion ?? '—'}`
+              }).join(' ')
+            }
+            case 'bundle_error':
+              return `${t('issueBundleError')} · ${issue.code ?? 'error'}${issue.message ? ` · ${issue.message}` : ''}`
+            case 'row_failed':
+              return `${t('issueRowFailed')} · ${issue.moduleName ?? '—'}${issue.diagnostic ? ` · ${issue.diagnostic}` : ''}`
+            case 'tool_high_errors': {
+              const percent = Math.round((issue.recentErrorRate ?? 0) * 100)
+              return `${t('issueHighErrors')} · ${t('issueTool')} ${issue.tool} · ${t('issueRecentErrors')} ${issue.recentErrors}/${issue.recentCalls} (${percent}%) · ${t('issueThreshold')} ${issue.threshold}%`
+            }
+            case 'tool_slow':
+              return `${t('issueSlow')} · ${t('issueTool')} ${issue.tool} · ${t('issueSlowest')} ${formatDuration(issue.maxMs)} · ${t('issueThreshold')} ${formatDuration(issue.threshold)}`
+            default:
+              return String(issue.message ?? issue.kind ?? '')
+          }
+        }
+
         function pluginCard(plugin) {
           const rows = Array.isArray(plugin.rows) ? plugin.rows : []
           const tools = Array.isArray(plugin.tools) ? plugin.tools : []
-          const diagnostics = Array.isArray(plugin.diagnostics) ? plugin.diagnostics : []
+          const issues = Array.isArray(plugin.issues) ? plugin.issues : []
           const calls = plugin.calls ?? 0
           const suggestion = suggestionFor(plugin)
           const badRecent = (plugin.recentCalls ?? 0) >= alertConfig.minCalls
@@ -580,6 +638,12 @@ window.__ModuleLoader__.load({
               h('div', { className: 'pum-badges' }, badges),
             ),
             plugin.description ? h('p', { className: 'pum-desc', title: plugin.description }, plugin.description) : null,
+            issues.length > 0 ? h('div', { className: 'pum-issues', role: 'group', 'aria-label': t('issueTitle') },
+              h('div', { className: 'pum-issues-title' }, t('issueTitle')),
+              h('ul', null, issues.map((issue, index) =>
+                h('li', { key: `${issue.kind ?? 'issue'}-${index}` }, describeIssue(issue)),
+              )),
+            ) : null,
             h('div', { className: 'pum-metrics' },
               metric(t('lastUsed'), plugin.lastUsedAt ? formatTime(plugin.lastUsedAt, locale) : t('never'), false),
               metric(t('calls'), String(calls), false),
@@ -588,9 +652,6 @@ window.__ModuleLoader__.load({
               metric(t('avgLatency'), calls > 0 ? formatDuration(plugin.avgMs ?? 0) : '—', false),
               metric(t('maxLatency'), calls > 0 ? formatDuration(plugin.maxMs ?? 0) : '—', calls > 0 && (plugin.maxMs ?? 0) > alertConfig.slowMs),
             ),
-            diagnostics.length > 0 ? h('div', { className: 'pum-diagnostics' }, diagnostics.map((diagnostic, index) =>
-              h('div', { key: index }, diagnostic),
-            )) : null,
             h('div', { className: 'pum-tools-block' },
               h('div', { className: 'pum-muted' }, t('tools')),
               tools.length > 0

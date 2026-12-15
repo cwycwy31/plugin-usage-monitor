@@ -8,6 +8,7 @@ Install this bundle in the current profile, reload the page, then open **Plugins
 
 - a summary of enabled/installed bundles, unused candidates, suspicious bundles, bundles with no observable tools, bundles whose tool ownership could not be resolved, and paused tools;
 - one card per profile-installed bundle with its status, recent use, calls, errors, error rate, latency, and attributed tools;
+- an **What is wrong** block on flagged cards that names the exact cause: version requirement vs current DSH, the failed plugin row and its error, or the affected tool with its error rate / slow-call threshold;
 - an **Open plugin page** button on every card, plus a short next-step hint for unused, failed, incompatible, and suspicious bundles;
 - tools that could not be attributed to a profile bundle;
 - tools currently paused by the monitor, with a **Resume** control;

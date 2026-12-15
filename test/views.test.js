@@ -44,12 +44,19 @@ test('a failed row makes the bundle failed and keeps the diagnostic', () => {
   assert.equal(view.verdict, 'failed')
   assert.ok(view.diagnostics.includes('boom'))
   assert.equal(view.rows[0].fiberPhase, 'failed')
+  assert.deepEqual(view.issues, [{ kind: 'row_failed', moduleName: '@test/a', diagnostic: 'boom' }])
 })
 
 test('bundle errors expose their code and fail the bundle', () => {
+  const incompatible = {
+    name: '@test/a',
+    version: '1.0.0',
+    runtimeVersion: '0.3.0',
+    requirements: { 'engines.dsh': '>=0.2.1-rc.1 <0.3.0-0' },
+  }
   const bundle = makeBundle('@test/a', {
     rows: [],
-    error: { code: 'incompatible-version' },
+    error: { code: 'incompatible-version', incompatible: [incompatible] },
   })
   const result = buildPluginViews({
     bundles: [bundle],
@@ -63,6 +70,7 @@ test('bundle errors expose their code and fail the bundle', () => {
   assert.equal(result.plugins[0].status, 'failed')
   assert.equal(result.plugins[0].verdict, 'failed')
   assert.equal(result.plugins[0].errorCode, 'incompatible-version')
+  assert.deepEqual(result.plugins[0].issues, [{ kind: 'incompatible', entries: [incompatible] }])
 })
 
 test('disabled bundles are never counted as unused', () => {
@@ -197,6 +205,12 @@ test('high recent error rate and slow calls both flag a suspicious bundle', () =
   assert.equal(result.plugins[0].tools[0].highErrors, true)
   assert.equal(result.plugins[0].suspicious, true)
   assert.equal(result.summary.suspicious, 1)
+  assert.ok(result.plugins[0].issues.some(issue =>
+    issue.kind === 'tool_high_errors'
+    && issue.tool === 'alpha'
+    && issue.recentCalls === 20
+    && issue.recentErrors === 8
+    && issue.threshold === 30))
 
   const slowState = createState(1000)
   recordCall(slowState, { tool: 'alpha', at: 1000, durationMs: 10001, error: false })
@@ -211,6 +225,11 @@ test('high recent error rate and slow calls both flag a suspicious bundle', () =
   })
   assert.equal(slow.plugins[0].tools[0].slow, true)
   assert.equal(slow.summary.suspicious, 1)
+  assert.ok(slow.plugins[0].issues.some(issue =>
+    issue.kind === 'tool_slow'
+    && issue.tool === 'alpha'
+    && issue.maxMs === 10001
+    && issue.threshold === 10000))
 })
 
 test('historical tools keep their calls under the owning bundle', () => {
