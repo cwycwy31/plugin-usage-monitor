@@ -2,7 +2,7 @@
   "name": "@local/plugin-usage-monitor",
   "version": "1.0.0",
   "private": true,
-  "description": "See how often each plugin is used, what is slow or failing, and check model-call token anomalies under Plugins; copy an issue for AI to investigate.",
+  "description": "在插件页看每个插件用了几次、哪里慢或报错，也能看模型调用的 token 和异常；发现问题可一键复制交给 AI 排查。",
   "type": "module",
   "main": "index.js",
   "exports": {
