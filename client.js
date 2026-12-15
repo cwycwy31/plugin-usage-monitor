@@ -626,9 +626,13 @@ window.__ModuleLoader__.load({
               throw new Error(`${t('toggleFailed')} · HTTP ${response.status}${detail}`)
             }
             const result = body?.result
-            if (result?.application === 'failed' || result?.application === 'overridden') {
-              const detail = Array.isArray(result.warnings) && result.warnings.length > 0 ? ` · ${result.warnings[0]}` : ''
-              throw new Error(`${t('toggleFailed')} · ${result.application}${detail}`)
+            if (result?.application === 'failed' || result?.application === 'overridden' || result?.application === 'cancelled') {
+              const errorDetail = typeof result.error?.diagnostic === 'string' && result.error.diagnostic.length > 0
+                ? result.error.diagnostic
+                : (typeof result.error?.code === 'string' ? result.error.code : '')
+              const warningDetail = Array.isArray(result.warnings) && result.warnings.length > 0 ? result.warnings[0] : ''
+              const detail = errorDetail || warningDetail
+              throw new Error(`${t('toggleFailed')} · ${result.application}${detail ? ` · ${detail}` : ''}`)
             }
             if (result?.application === 'restart-required') {
               setActionFeedback({ tone: 'warn', message: t('toggleRestartRequired') })
