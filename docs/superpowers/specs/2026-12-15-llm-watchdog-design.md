@@ -48,7 +48,8 @@ design is session-level.
   network is invisible and cannot be blocked here.
 - **External messaging** (WeChat, email, push), a background daemon, or notifications while the
   DSH application is not running.
-- **Cost in currency.** Tokens are shown as reported; no price conversion.
+- **Cost in currency.** Tokens are shown both as effective (input + output) and as the
+  provider-reported total including cache reads; no price conversion.
 - **Automatic plugin attribution through logs or version-specific source names.**
 
 ## What DSH exposes (verified in this installation)
@@ -138,13 +139,15 @@ Default thresholds live under a new `llmWatch` config block (editable in the pro
 | --- | --- | --- |
 | No-progress loop | at least `loopCalls` attempted calls and no durable task-progress event between the first call and now | 5 calls, 300000 ms |
 | Idle burn | at least `idleCalls` calls while the session has no running agent | 3 calls, 300000 ms |
-| Token burn | at least `tokenCalls` attempted calls and at least `tokenBudget` reported tokens | 8 calls, 300000 tokens, 300000 ms |
+| Token burn | at least `tokenCalls` attempted calls and at least `tokenBudget` effective tokens (input + output; cacheRead excluded) | 8 calls, 300000 effective tokens, 300000 ms |
 | Stalled call | an open call has no finish after `stallMs` | 120000 ms |
 
-- Tokens use `usage.totalTokens` when present, otherwise `inputTokens + outputTokens`. A missing
-  usage value is not zero: token-burn is evaluated over the reported subtotal as a lower bound,
-  and the alert/session carries `usageKnownCalls` and `partialUsage`. With no reported usage at
-  all, the call-based rules still work.
+- The token-burn rule uses effective tokens (`inputTokens + outputTokens`), excluding cache reads.
+  `usage.totalTokens` is retained as the provider-reported cache-inclusive total for display and
+  the leaderboard. A missing usage value is not zero: token-burn is evaluated over the reported
+  subtotal as a lower bound, and the alert/session carries `usageKnownCalls` and `partialUsage`.
+  With no reported usage at all, the call-based rules still work. Alert rows record both
+  `freshTokens` and `totalTokens`.
 - While a session is auto-paused no new alerts are generated for it; its existing alert remains
   visible. After a manual Resume, that session's rolling windows and cooldown are cleared so it
   cannot re-pause immediately.
@@ -347,10 +350,13 @@ The existing tool summary, filters, plugin cards, and alert list stay in place.
 - The overview sums the rolling window across all sessions before limiting the displayed list to
   20. The client poller backs off 5s→60s on errors and resets after success. Feed cursors are
   per-tab `sessionStorage`; desktop notification dedupe uses `localStorage` plus Web Locks.
-- The approved token rule continues to use `usage.totalTokens` when present. Those provider totals
-  can include cached prompt tokens, and live reload produced `token_burn` alerts on heavy sessions.
-  The defaults remain first-pass values; thresholds stay configurable and Auto-pause is off by
-  default.
+- Post-implementation correction (live evidence): the original token_burn rule used the
+  cache-inclusive `usage.totalTokens`, so long-context sessions with ~99% cacheRead tripped the
+  default 300000 budget. It now uses effective tokens (`inputTokens + outputTokens`) and the
+  default budget stays 300000 effective tokens. Window and leaderboard displays remain
+  provider-total/cache-inclusive and are labelled as such. Historical token_burn alerts without a
+  `tokenBasis` are revalidated on load; reasons failing the effective-token threshold are removed
+  and alerts with no reasons left are dropped.
 - Alert rows render a cause line, an inferred origin line, a fix line, and a
   `一键复制问题交给ai去解决` (copy issue for AI) action. Copy is client-side clipboard work: the
   report carries alert metadata, cause, origin, thresholds, candidate plugins, and suggested

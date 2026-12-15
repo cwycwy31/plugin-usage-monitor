@@ -27,7 +27,7 @@ The watchdog observes DSH's `llm/stream` boundary, so it sees streaming model re
 
 - at least 5 model attempts happen without a task-progress event between them. Task progress means a user message, a tool call, or a tool result (goal/task progress counts too); step and request bookkeeping, assistant attempt/message outcomes, retries, and compaction events do not count;
 - at least 3 attempts happen while that session has no running agent;
-- at least 8 attempts in the window report at least 300000 tokens;
+- at least 8 attempts in the window have at least 300000 effective tokens (input + output; cacheRead excluded);
 - an open model request has no finish after 120 seconds.
 
 Alerts are session-level. DSH does not put a plugin or bundle identity on a model call, so the monitor does not claim that a particular plugin caused an alert. `sessionStorage` keeps the model-call cursor per browser tab; `localStorage` plus Web Locks deduplicates desktop notifications across windows. A state reset gets a new feed id and the client re-baselines.
@@ -43,6 +43,8 @@ When model alerts exist, the section also shows **Candidate source plugins (infe
 The candidate scan is bounded like the tool scan and skips comments and test files, so very large or minified packages can be skipped; an empty candidate list does not prove no plugin is involved.
 
 The **Token usage leaderboard** ranks up to 10 sessions by provider-reported cumulative token total, with each session's call count. It is session-level, not plugin-level; totals may include cached prompt tokens, and sessions disappear from the ranking when their aggregates are pruned by `retentionDays`.
+
+Token-burn uses **effective tokens** (`inputTokens + outputTokens`); `cacheRead` is excluded. The window total and leaderboard still show the provider-reported total including cached reads, and alert rows show both effective and total counts. Alerts generated under the old cache-inclusive rule are revalidated on load: a `token_burn` reason that no longer meets the effective-token threshold is removed, and an alert left with no reasons is dropped.
 
 ## What is authoritative, and what is inferred
 
@@ -108,7 +110,7 @@ Put a `config` mapping on the `plugin-usage-monitor` row in the profile's `cordi
 - `llmWatch.windowMs`: rolling window for model-call attempts, default 300000 ms (10000–3600000).
 - `llmWatch.loopCalls`: attempts in the window required for a no-progress alert (1–1000).
 - `llmWatch.idleCalls`: attempts in the window required for an idle-burn alert (1–1000).
-- `llmWatch.tokenCalls` / `llmWatch.tokenBudget`: attempts and reported tokens required for a token-burn alert.
+- `llmWatch.tokenCalls` / `llmWatch.tokenBudget`: attempts and effective tokens required for a token-burn alert (cacheRead excluded).
 - `llmWatch.stallMs`: an open model call without a finish after this long is stalled, default 120000 ms (1000–3600000).
 - `llmWatch.cooldownMs`: minimum time between alerts for one session, default 600000 ms.
 - `retentionDays`: daily buckets and alerts older than this are pruned (1–365).
@@ -131,8 +133,8 @@ Stats are stored locally at `$DSH_HOME/plugin-usage-monitor/<profile>.json`. The
 - Tool history is kept only through recorded statistics and source scanning; there is no durable per-tool ownership table independent of the bundle source.
 - Model-call alerts cannot precisely identify a plugin package; candidate plugins are source-scan inferences, and a model request a plugin sends directly outside DSH's model runtime is invisible to the watchdog and cannot be paused.
 - The token leaderboard ranks sessions, not plugins, and its totals include provider-reported tokens (which may include cached prompt tokens) from retained session aggregates.
-- Token rules depend on provider-reported usage. When some calls omit usage, the token rule is evaluated over the reported subtotal as a lower bound and the alert marks the data partial.
-- Provider-reported token totals can include cached prompt tokens, so a heavy but healthy session can reach the default token budget. If that is undesirable, raise `llmWatch.tokenCalls` / `tokenBudget`; the defaults are first-pass tuning values.
+- Token rules depend on provider-reported usage. When some calls omit usage, the effective-token rule is evaluated over the reported subtotal as a lower bound and the alert marks the data partial.
+- Provider-reported total tokens include cache reads, which can dominate a long-context session (for example, over 99% of the provider total). `token_burn` now uses effective tokens, so that cached context alone does not trigger it; the default `tokenBudget` is 300000 effective tokens. Totals shown in the window metric and leaderboard still include cache reads.
 - Auto-pause can block new calls through DSH but cannot cancel a model request already in flight. It is an opt-in heuristic, not a guarantee against every token source.
 - A thrown pause failure reaches every consumer of that model stream, not only the agent loop; other DSH stream consumers must propagate it like a provider failure.
 - The copied issue report contains only monitor metadata (session ids/titles, counts, tokens, reasons, purposes, thresholds, and candidate names), never prompt or response text. Copying does not pause calls, cancel an in-flight request, or change plugin config; candidate inference and plugin actions can be wrong, so verify before disabling anything.

@@ -130,7 +130,7 @@ window.__ModuleLoader__.load({
         llmEmpty: '还没有模型调用数据。',
         llmNoAlerts: '目前没有模型调用异常。',
         llmWindowCalls: '窗口内调用',
-        llmWindowTokens: '窗口内 token',
+        llmWindowTokens: '窗口内总 token（含缓存）',
         llmAlerts: '模型异常',
         llmPausedCount: '已暂停会话',
         llmSessions: '最近会话',
@@ -140,6 +140,8 @@ window.__ModuleLoader__.load({
         llmOpenUsage: '打开 插件 → 使用情况 查看。',
         llmCallsWord: '次调用',
         llmTokensWord: 'token',
+        llmEffectiveTokensWord: '有效 token',
+        llmTotalTokensWord: '总 token（含缓存）',
         llmReasonNoProgress: '调用无进展',
         llmReasonIdleBurn: '空闲时仍调用模型',
         llmReasonTokenBurn: 'token 消耗过高',
@@ -164,7 +166,7 @@ window.__ModuleLoader__.load({
         llmPurposeCompaction: '上下文压缩',
         llmNoProgressDetail: '调用之间没有新的用户消息或工具调用/结果推进',
         llmIdleBurnDetail: '没有运行中的 agent 时仍发起了模型调用',
-        llmTokenBurnDetail: '报告的 token 总数达到阈值（可能含缓存）',
+        llmTokenBurnDetail: '有效 token 达到阈值（不含缓存读取）',
         llmStalledDetail: '模型请求超过阈值仍未完成',
         llmFixNoProgress: '检查会话卡在哪一步；如果阈值过严，可在配置里调高 llmWatch.loopCalls。',
         llmFixIdleBurn: '检查空闲时是谁在发起模型调用；确认正常后可调高 llmWatch.idleCalls。',
@@ -174,7 +176,7 @@ window.__ModuleLoader__.load({
         llmCandidatesHint: '根据已启用插件的源码是否调用模型 API 推断，不是本告警的确定调用方。停用前请确认。',
         llmCandidatesEmpty: '未在已启用的 profile 插件源码中发现直接调用模型 API；更可能是会话主循环或内置功能。',
         llmLeaderboardTitle: 'Token 用量排行',
-        llmLeaderboardHint: '按会话累计的 provider 报告 token，前 10 名；无法精确归到插件。',
+        llmLeaderboardHint: '按会话累计的 provider 总 token（含缓存读取），前 10 名；无法精确归到插件。',
         llmLeaderboardEmpty: '还没有 token 用量数据。',
         llmDisableConfirm: '确认停用这个候选插件？它只是候选，停用会影响正在使用它的会话。',
         llmConfirmDisable: '确认停用',
@@ -191,7 +193,7 @@ window.__ModuleLoader__.load({
         llmNotifyTestTitle: '模型调用监视器',
         llmNotifyTestBody: '这是一条测试通知。',
         llmDismiss: '关闭',
-        llmThresholdHint: '判定阈值可在插件配置的 llmWatch 里调整。',
+        llmThresholdHint: '判定阈值可在插件配置的 llmWatch 里调整；token 阈值按有效 token（input + output，不含 cacheRead）计算。',
         llmAuthDenied: '没有权限修改模型监控设置，请刷新页面或重新登录。',
         llmRequestTimeout: '请求超时，请重试。',
       },
@@ -318,7 +320,7 @@ window.__ModuleLoader__.load({
         llmEmpty: 'No model-call data yet.',
         llmNoAlerts: 'No model-call anomalies yet.',
         llmWindowCalls: 'Calls in window',
-        llmWindowTokens: 'Tokens in window',
+        llmWindowTokens: 'Total tokens in window (incl. cache)',
         llmAlerts: 'Model anomalies',
         llmPausedCount: 'Paused sessions',
         llmSessions: 'Recent sessions',
@@ -328,6 +330,8 @@ window.__ModuleLoader__.load({
         llmOpenUsage: 'Open Plugins → Usage to review.',
         llmCallsWord: 'calls',
         llmTokensWord: 'tokens',
+        llmEffectiveTokensWord: 'effective tokens',
+        llmTotalTokensWord: 'total tokens (incl. cache)',
         llmReasonNoProgress: 'No progress between calls',
         llmReasonIdleBurn: 'Model calls while idle',
         llmReasonTokenBurn: 'High token burn',
@@ -352,7 +356,7 @@ window.__ModuleLoader__.load({
         llmPurposeCompaction: 'context compaction',
         llmNoProgressDetail: 'no new user message or tool call/result between calls',
         llmIdleBurnDetail: 'model calls while no agent was running',
-        llmTokenBurnDetail: 'reported tokens reached the threshold (may include cache)',
+        llmTokenBurnDetail: 'effective tokens reached the threshold (cache reads excluded)',
         llmStalledDetail: 'model request stayed open past the stall threshold',
         llmFixNoProgress: 'Find where the session stalled; if the threshold is too strict, raise llmWatch.loopCalls.',
         llmFixIdleBurn: 'Check what makes model calls while idle; if that is expected, raise llmWatch.idleCalls.',
@@ -362,7 +366,7 @@ window.__ModuleLoader__.load({
         llmCandidatesHint: 'Inferred from whether an enabled plugin source calls a model API; this is not a confirmed caller for this alert. Confirm before disabling.',
         llmCandidatesEmpty: 'No enabled profile plugin source directly calls a model API; the source is more likely the session agent loop or a built-in feature.',
         llmLeaderboardTitle: 'Token usage leaderboard',
-        llmLeaderboardHint: 'Top 10 sessions by provider-reported cumulative tokens; cannot be attributed to a plugin.',
+        llmLeaderboardHint: 'Top 10 sessions by provider-reported total tokens (including cached reads); cannot be attributed to a plugin.',
         llmLeaderboardEmpty: 'No token usage data yet.',
         llmDisableConfirm: 'Disable this candidate plugin? It is only a candidate and disabling it affects sessions using it.',
         llmConfirmDisable: 'Disable',
@@ -379,7 +383,7 @@ window.__ModuleLoader__.load({
         llmNotifyTestTitle: 'Model call monitor',
         llmNotifyTestBody: 'This is a test notification.',
         llmDismiss: 'Dismiss',
-        llmThresholdHint: 'Thresholds can be changed in the plugin config under llmWatch.',
+        llmThresholdHint: 'Thresholds can be changed in the plugin config under llmWatch; token thresholds count effective tokens (input + output, excluding cacheRead).',
         llmAuthDenied: 'You cannot change model-monitor settings. Refresh the page or sign in again.',
         llmRequestTimeout: 'The request timed out. Try again.',
       },
@@ -751,6 +755,12 @@ window.__ModuleLoader__.load({
         }).join(' · ')
       }
 
+      function llmFreshTokens(alert) {
+        const stored = Number(alert?.freshTokens)
+        if (Number.isFinite(stored) && stored >= 0) return Math.trunc(stored)
+        return Math.max(0, (Number(alert?.inputTokens) || 0) + (Number(alert?.outputTokens) || 0))
+      }
+
       function llmAlertCause(alert, t) {
         const reasons = Array.isArray(alert?.reasons) ? alert.reasons : []
         const parts = []
@@ -759,7 +769,7 @@ window.__ModuleLoader__.load({
         }
         if (reasons.includes('idle_burn')) parts.push(t('llmIdleBurnDetail'))
         if (reasons.includes('token_burn')) {
-          parts.push(`${alert.totalTokens ?? 0} ${t('llmTokensWord')} · ${t('llmTokenBurnDetail')}`)
+          parts.push(`${llmFreshTokens(alert)} ${t('llmEffectiveTokensWord')} · ${t('llmTokenBurnDetail')}`)
         }
         if (reasons.includes('stalled')) {
           const ms = alert.stall?.longestMs ?? alert.stall?.thresholdMs ?? alert.thresholds?.stallMs
@@ -781,6 +791,11 @@ window.__ModuleLoader__.load({
         if (reasons.includes('token_burn')) fixes.push(t('llmFixTokenBurn'))
         if (reasons.includes('stalled')) fixes.push(t('llmFixStalled'))
         return [...new Set(fixes)].join(' ')
+      }
+
+      function llmAlertMeta(alert, t, locale) {
+        const partial = alert?.partialUsage ? ` · ${t('llmUsagePartial')}` : ''
+        return `${alert?.attempts ?? 0} ${t('llmCallsWord')} · ${formatNumber(llmFreshTokens(alert), locale)} ${t('llmEffectiveTokensWord')} · ${formatNumber(alert?.totalTokens ?? 0, locale)} ${t('llmTotalTokensWord')}${partial}`
       }
 
       function llmAlertOrigin(alert, t) {
@@ -807,7 +822,7 @@ window.__ModuleLoader__.load({
         const origin = llmAlertOrigin(alert, t)
         const cause = llmAlertCause(alert, t)
         const fix = llmAlertFix(alert, t)
-        const counts = `attempts=${alert?.attempts ?? 0}, completed=${alert?.completed ?? 0}, failed=${alert?.failed ?? 0}, aborted=${alert?.aborted ?? 0}, inputTokens=${alert?.inputTokens ?? 0}, outputTokens=${alert?.outputTokens ?? 0}, totalTokens=${alert?.totalTokens ?? 0}${alert?.partialUsage ? ', partialUsage=true' : ''}`
+        const counts = `attempts=${alert?.attempts ?? 0}, completed=${alert?.completed ?? 0}, failed=${alert?.failed ?? 0}, aborted=${alert?.aborted ?? 0}, inputTokens=${alert?.inputTokens ?? 0}, outputTokens=${alert?.outputTokens ?? 0}, effectiveTokens=${llmFreshTokens(alert)}, totalTokens=${alert?.totalTokens ?? 0}${alert?.partialUsage ? ', partialUsage=true' : ''}`
         const candidateLines = (Array.isArray(candidates) ? candidates : []).map(candidate =>
           `- ${candidate.title ?? candidate.name} (${candidate.name})`)
         const candidatesText = candidateLines.length > 0
@@ -816,6 +831,11 @@ window.__ModuleLoader__.load({
         const thresholdLines = thresholds === undefined || thresholds === null
           ? []
           : [chinese ? `当前阈值：${JSON.stringify(thresholds)}` : `Current thresholds: ${JSON.stringify(thresholds)}`]
+        const basisLines = [
+          chinese
+            ? 'Token 口径：有效 token = inputTokens + outputTokens（不含 cacheRead）；totalTokens 含缓存读取。'
+            : 'Token basis: effective tokens = inputTokens + outputTokens (cacheRead excluded); totalTokens includes cached reads.',
+        ]
         const lines = chinese
           ? [
             '我在 DSH 里遇到模型调用异常，请根据下面的监控信息帮我定位原因，并给出可执行的修复方案。',
@@ -829,6 +849,7 @@ window.__ModuleLoader__.load({
             `来源：${origin}`,
             `统计：${counts}`,
             ...thresholdLines,
+            ...basisLines,
             '',
             '已安装插件的候选来源（按源码是否调用模型 API 推断，不保证准确，也不是本告警的确定调用方）：',
             ...candidatesText,
@@ -847,6 +868,7 @@ window.__ModuleLoader__.load({
             `Origin: ${origin}`,
             `Counts: ${counts}`,
             ...thresholdLines,
+            ...basisLines,
             '',
             'Candidate installed plugins (inferred from whether the plugin source calls a model API; not confirmed callers for this alert):',
             ...candidatesText,
@@ -890,7 +912,7 @@ window.__ModuleLoader__.load({
         const reasons = llmReasonsText(alert.reasons, t)
         if (reasons.length > 0) parts.push(reasons)
         parts.push(`${alert.attempts ?? 0} ${t('llmCallsWord')}`)
-        parts.push(`${alert.totalTokens ?? 0} ${t('llmTokensWord')}`)
+        parts.push(`${llmFreshTokens(alert)} ${t('llmEffectiveTokensWord')}`)
         if (alert.partialUsage) parts.push(t('llmUsagePartial'))
         return parts.join(' · ')
       }
@@ -1630,7 +1652,7 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'pum-llm-alert-time' }, formatTime(alert.createdAt, locale)),
                 h('span', { className: 'pum-llm-alert-session' }, alert.sessionLabel ?? alert.sessionId ?? '—'),
                 h('span', { className: 'pum-llm-alert-reason' }, llmReasonsText(alert.reasons, t)),
-                h('span', { className: 'pum-llm-alert-meta' }, `${alert.attempts ?? 0} ${t('llmCallsWord')} · ${alert.totalTokens ?? 0} ${t('llmTokensWord')}${alert.partialUsage ? ` · ${t('llmUsagePartial')}` : ''}`),
+                h('span', { className: 'pum-llm-alert-meta' }, llmAlertMeta(alert, t, locale)),
                 h('div', { className: 'pum-llm-alert-detail' },
                   h('span', { className: 'pum-llm-alert-label' }, t('llmCauseLabel')),
                   h('span', null, llmAlertCause(alert, t)),
@@ -1664,7 +1686,7 @@ window.__ModuleLoader__.load({
               },
                 h('span', { className: 'pum-llm-leaderboard-rank' }, String(index + 1)),
                 h('span', { className: 'pum-llm-leaderboard-session' }, entry.sessionLabel ?? entry.sessionId),
-                h('span', { className: 'pum-llm-leaderboard-metric' }, `${formatNumber(entry.totalTokens, locale)} ${t('llmTokensWord')} · ${entry.attempts ?? 0} ${t('llmCallsWord')}`),
+                h('span', { className: 'pum-llm-leaderboard-metric' }, `${formatNumber(entry.totalTokens, locale)} ${t('llmTotalTokensWord')} · ${entry.attempts ?? 0} ${t('llmCallsWord')}`),
               ))),
           ))
           if (sessions.length > 0) {
@@ -1675,7 +1697,7 @@ window.__ModuleLoader__.load({
                 key: session.sessionId,
               },
                 h('span', { className: 'pum-row-name' }, session.sessionLabel ?? session.sessionId),
-                h('span', null, `${session.attempts ?? 0} ${t('llmCallsWord')} · ${session.totalTokens ?? 0} ${t('llmTokensWord')}`),
+                h('span', null, `${session.attempts ?? 0} ${t('llmCallsWord')} · ${session.totalTokens ?? 0} ${t('llmTotalTokensWord')}`),
                 h('span', null, `· ${session.paused ? t('llmPaused') : session.running ? t('llmRunning') : t('llmIdle')}`),
               ))),
             ))

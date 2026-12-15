@@ -182,6 +182,8 @@ test('normalizeState preserves alert thresholds and stall detail', () => {
         sessionId: 's1',
         reasons: ['stalled'],
         agentLoopCalls: 2,
+        freshTokens: 7,
+        tokenBasis: 'fresh',
         thresholds: {
           windowMs: 300000,
           loopCalls: 5,
@@ -201,6 +203,8 @@ test('normalizeState preserves alert thresholds and stall detail', () => {
   assert.deepEqual(s.llm.alerts[0].thresholds, raw.llm.alerts[0].thresholds)
   assert.deepEqual(s.llm.alerts[0].stall, raw.llm.alerts[0].stall)
   assert.equal(s.llm.alerts[0].agentLoopCalls, 2)
+  assert.equal(s.llm.alerts[0].freshTokens, 7)
+  assert.equal(s.llm.alerts[0].tokenBasis, 'fresh')
 })
 
 test('pruneState drops old LLM alerts, sessions, and pauses', () => {

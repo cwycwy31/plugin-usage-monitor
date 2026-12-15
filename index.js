@@ -77,6 +77,7 @@ export async function apply(ctx, rawConfig = {}) {
   let inventory = emptyInventory()
   const durations = new Map()
   const blockedCalls = new Set()
+  if (llmWatch.alertsMigrated) queueSave()
 
   const watchedLlm = {
     isPaused: sessionId => llmWatch.isPaused(sessionId),

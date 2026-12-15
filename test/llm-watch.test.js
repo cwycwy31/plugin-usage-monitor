@@ -172,6 +172,8 @@ test('token burn uses reported tokens as a partial lower bound', () => {
   const alert = state.llm.alerts[0]
   assert.ok(alert.reasons.includes('token_burn'))
   assert.equal(alert.totalTokens, 10)
+  assert.equal(alert.freshTokens, 10)
+  assert.equal(alert.tokenBasis, 'fresh')
   assert.equal(alert.usageKnownCalls, 1)
   assert.equal(alert.partialUsage, true)
   assert.deepEqual(alert.thresholds, {
@@ -183,6 +185,71 @@ test('token burn uses reported tokens as a partial lower bound', () => {
     stallMs: 1000000,
     cooldownMs: 600000,
   })
+})
+
+test('token burn ignores cache-read tokens in the provider total', () => {
+  const { watch, state } = setup(quiet({ tokenCalls: 1, tokenBudget: 1000 }))
+  watch.setSessionRunning('s1', true)
+  const id = request(watch)
+  watch.observeChunk(id, {
+    type: 'usage',
+    usage: { inputTokens: 10, outputTokens: 10, totalTokens: 1000000, cacheReadTokens: 999980 },
+  })
+  watch.endRequest(id)
+  assert.equal(state.llm.alerts.length, 0)
+})
+
+test('token burn triggers on effective tokens and records both totals', () => {
+  const { watch, state } = setup(quiet({ tokenCalls: 1, tokenBudget: 15 }))
+  watch.setSessionRunning('s1', true)
+  const id = request(watch)
+  watch.observeChunk(id, {
+    type: 'usage',
+    usage: { inputTokens: 10, outputTokens: 10, totalTokens: 1000000 },
+  })
+  watch.endRequest(id)
+  const alert = state.llm.alerts[0]
+  assert.ok(alert.reasons.includes('token_burn'))
+  assert.equal(alert.freshTokens, 20)
+  assert.equal(alert.totalTokens, 1000000)
+  assert.equal(alert.tokenBasis, 'fresh')
+})
+
+test('legacy token alerts are revalidated against effective tokens on load', () => {
+  const { config, state } = setup(quiet({ tokenCalls: 8, tokenBudget: 1000 }))
+  state.llm.alerts = [
+    {
+      ...llmAlert(3, 3000, 's3'),
+      reasons: ['stalled', 'token_burn'],
+      attempts: 8,
+      inputTokens: 10,
+      outputTokens: 10,
+      totalTokens: 9000000,
+    },
+    {
+      ...llmAlert(1, 1000, 's1'),
+      reasons: ['token_burn'],
+      attempts: 8,
+      inputTokens: 400,
+      outputTokens: 700,
+      totalTokens: 5000000,
+    },
+    {
+      ...llmAlert(2, 2000, 's2'),
+      reasons: ['token_burn'],
+      attempts: 8,
+      inputTokens: 10,
+      outputTokens: 10,
+      totalTokens: 9000000,
+    },
+  ]
+  const watch = new LlmWatch({ config, state, now: () => 5000 })
+  assert.deepEqual(state.llm.alerts.map(alert => alert.id), [3, 1])
+  assert.deepEqual(state.llm.alerts[0].reasons, ['stalled'])
+  assert.deepEqual(state.llm.alerts[1].reasons, ['token_burn'])
+  assert.equal(state.llm.alerts[1].freshTokens, 1100)
+  assert.equal(state.llm.alerts[0].tokenBasis, 'fresh')
+  assert.equal(watch.alertsMigrated, true)
 })
 
 test('a stalled open call creates an alert and a sticky auto-pause', () => {
