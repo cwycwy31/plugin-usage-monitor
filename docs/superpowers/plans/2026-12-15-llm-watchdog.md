@@ -6,7 +6,7 @@
 
 **Architecture:** A pure Host `LlmWatch` state machine observes `llm/stream`, maintains in-memory rolling windows, and persists aggregates/alerts/feed state into the existing state file. The Host wires it to DSH events and authenticated routes. A client poller feeds an always-loaded overlay and desktop notifications; the Usage tab gets a model-calls section.
 
-**Tech Stack:** Node.js ESM, DSH Cordis plugin APIs (`llm/stream`, `agent/status`, `session/event`, `webServer`), browser Web Notification API, Web Locks/localStorage, React via the existing client module.
+**Tech Stack:** Node.js ESM, DSH Cordis plugin APIs (`llm/stream`, `agent/status`, `session/event`, `webServer`), browser Web Notification API, Web Locks/localStorage, per-tab sessionStorage, React via the existing client module.
 
 **Spec:** `docs/superpowers/specs/2026-12-15-llm-watchdog-design.md`
 
@@ -111,13 +111,13 @@
 - Modify: `client.js`
 
 **Interfaces:**
-- Client feed state: localStorage key holding `{ feedId, lastAlertId }`.
+- Client feed state: per-tab sessionStorage key holding `{ feedId, lastAlertId }`.
 - Client poller: calls the feed route every ~5s, baselines on first run/reset, emits new alerts to the in-app store, and calls `new Notification` only when granted.
 - `shell.overlay` occupant: compact, dismissible notices; no DOM writing outside the component.
 - Web Locks/localStorage ledger: at most one desktop notification per alert.
 
 - [ ] Add the poller in an `apply` effect with clean disposal and query-string handling.
-- [ ] Add the feed/localStorage baseline logic and coalescing for truncated backlogs.
+- [ ] Add the feed/sessionStorage baseline logic and coalescing for truncated backlogs.
 - [ ] Add the always-loaded overlay component and notice store; register it only if the slot is available.
 - [ ] Add Web Locks/desktop-notification arbitration and permission guards.
 - [ ] Verify `node --check client.js`, locale key tests, and test the notification API manually where possible.
@@ -153,4 +153,3 @@
 - [ ] After the next real model turn, inspect the state file to confirm a watched session/token aggregate appears.
 - [ ] Verify the overlay and desktop notification in the real DSH client if a signed-in browser is available; otherwise report it as not visually verified.
 - [ ] Commit and report.
-

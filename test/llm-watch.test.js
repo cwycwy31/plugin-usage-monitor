@@ -2,7 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { normalizeConfig } from '../lib/config.js'
 import { createState } from '../lib/state.js'
-import { LlmWatch, wrapLlmStream } from '../lib/llm-watch.js'
+import {
+  LlmWatch,
+  wrapLlmStream,
+  isLlmProgressEvent,
+  agentRunning,
+} from '../lib/llm-watch.js'
 
 function setup(llmWatch = {}, start = 1000) {
   const config = normalizeConfig({ llmWatch })
@@ -169,6 +174,15 @@ test('token burn uses reported tokens as a partial lower bound', () => {
   assert.equal(alert.totalTokens, 10)
   assert.equal(alert.usageKnownCalls, 1)
   assert.equal(alert.partialUsage, true)
+  assert.deepEqual(alert.thresholds, {
+    windowMs: 300000,
+    loopCalls: 1000,
+    idleCalls: 1000,
+    tokenCalls: 2,
+    tokenBudget: 10,
+    stallMs: 1000000,
+    cooldownMs: 600000,
+  })
 })
 
 test('a stalled open call creates an alert and a sticky auto-pause', () => {
@@ -180,10 +194,26 @@ test('a stalled open call creates an alert and a sticky auto-pause', () => {
   assert.equal(watch.tick(), true)
   assert.equal(state.llm.alerts.length, 1)
   assert.ok(state.llm.alerts[0].reasons.includes('stalled'))
+  assert.deepEqual(state.llm.alerts[0].stall, { openCalls: 1, longestMs: 1001, thresholdMs: 1000 })
+  assert.equal(state.llm.alerts[0].thresholds.stallMs, 1000)
   assert.equal(watch.isPaused('s1'), true)
   assert.equal(state.llm.pauses.length, 1)
   assert.equal(request(watch), null)
   assert.equal(watch.tick(), false)
+})
+
+test('a stalled call can alert again after the alert cooldown', () => {
+  const { watch, state, clock } = setup(quiet({ stallMs: 1000, cooldownMs: 2000 }))
+  request(watch)
+  clock.now += 1001
+  assert.equal(watch.tick(), true)
+  assert.equal(state.llm.alerts.length, 1)
+  clock.now += 1000
+  assert.equal(watch.tick(), false)
+  clock.now += 1001
+  assert.equal(watch.tick(), true)
+  assert.equal(state.llm.alerts.length, 2)
+  assert.ok(state.llm.alerts[0].reasons.includes('stalled'))
 })
 
 test('manual resume clears old windows and cooldown and ignores in-flight results', () => {
@@ -290,6 +320,38 @@ test('overview exposes window totals, labeled sessions, thresholds, and pauses',
   assert.ok(clock.now >= 1000)
 })
 
+test('overview totals include all sessions before limiting the visible list', () => {
+  const { watch } = setup(quiet())
+  for (let index = 0; index < 25; index += 1) {
+    const id = request(watch, `s${index}`)
+    watch.observeChunk(id, { type: 'usage', usage: { inputTokens: 1, outputTokens: 1 } })
+    watch.endRequest(id)
+  }
+  const view = watch.overview()
+  assert.equal(view.sessions.length, 20)
+  assert.deepEqual(view.window, { calls: 25, tokens: 50 })
+})
+
+test('only genuine task progress events count as progress', () => {
+  for (const type of ['user/message', 'tool/call', 'tool/result', 'goal/updated', 'task/progress']) {
+    assert.equal(isLlmProgressEvent({ type }), true, type)
+  }
+  for (const type of [
+    'assistant/message', 'assistant/attempt', 'step/start', 'step/end',
+    'request/header', 'request/context', 'llm/retry', 'llm/retry-started',
+    'compaction/summary', 'turn/start', 'turn/end', 'system/message', 'developer/message',
+  ]) {
+    assert.equal(isLlmProgressEvent({ type }), false, type)
+  }
+})
+
+test('agentRunning reads the runtime status and defaults unknown agents to not running', () => {
+  assert.equal(agentRunning({ status: 'running' }), true)
+  assert.equal(agentRunning({ status: 'idle' }), false)
+  assert.equal(agentRunning({}), false)
+  assert.equal(agentRunning(undefined), false)
+})
+
 test('the stream wrapper passes original chunks and records usage', async () => {
   const { watch, state } = setup(quiet())
   let calls = 0
@@ -328,11 +390,45 @@ test('the stream wrapper blocks a paused session without calling next', async ()
     calls += 1
     yield { type: 'finish', reason: { kind: 'stop' } }
   }
-  const chunks = await drain(wrapLlmStream(watch)({ sessionId: 's1', provider: 'p', model: 'm' }, next))
+  await assert.rejects(async () => {
+    for await (const chunk of wrapLlmStream(watch)({ sessionId: 's1', provider: 'p', model: 'm' }, next)) {
+      assert.fail(`unexpected chunk: ${String(chunk?.type)}`)
+    }
+  }, error => {
+    assert.equal(error?.failure?.code ?? error?.code, 'PAUSED_BY_USAGE_MONITOR')
+    return true
+  })
   assert.equal(calls, 0)
-  assert.equal(chunks.length, 1)
-  assert.equal(chunks[0].type, 'finish')
-  assert.equal(chunks[0].reason.kind, 'error')
-  assert.equal(chunks[0].reason.failure.code, 'PAUSED_BY_USAGE_MONITOR')
   assert.deepEqual(state.llm.sessions, {})
+})
+
+test('a consumer that stops after the finish chunk records a completed call', async () => {
+  const { watch, state } = setup(quiet())
+  async function* next() {
+    yield { type: 'finish', reason: { kind: 'stop' } }
+  }
+  const generator = wrapLlmStream(watch)({ sessionId: 's1', provider: 'p', model: 'm' }, next)
+  const first = await generator.next()
+  assert.equal(first.done, false)
+  assert.equal(first.value.type, 'finish')
+  await generator.return()
+  assert.equal(state.llm.sessions.s1.completed, 1)
+  assert.equal(state.llm.sessions.s1.aborted, 0)
+  assert.equal(state.llm.sessions.s1.failed, 0)
+})
+
+test('the stream wrapper records a thrown AbortError as aborted', async () => {
+  const { watch, state } = setup(quiet())
+  async function* next() {
+    const error = new Error('aborted')
+    error.name = 'AbortError'
+    throw error
+  }
+  await assert.rejects(async () => {
+    for await (const chunk of wrapLlmStream(watch)({ sessionId: 's1', provider: 'p', model: 'm' }, next)) {
+      assert.fail(`unexpected chunk: ${String(chunk?.type)}`)
+    }
+  }, /aborted/)
+  assert.equal(state.llm.sessions.s1.aborted, 1)
+  assert.equal(state.llm.sessions.s1.failed, 0)
 })

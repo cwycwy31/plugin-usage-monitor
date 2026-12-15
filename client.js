@@ -134,6 +134,7 @@ window.__ModuleLoader__.load({
         llmAlerts: '模型异常',
         llmPausedCount: '已暂停会话',
         llmSessions: '最近会话',
+        llmActiveSessions: '运行中会话',
         llmAlertTitle: '模型调用异常',
         llmAlertCoalesced: '条新的模型调用异常',
         llmOpenUsage: '打开 插件 → 使用情况 查看。',
@@ -292,6 +293,7 @@ window.__ModuleLoader__.load({
         llmAlerts: 'Model anomalies',
         llmPausedCount: 'Paused sessions',
         llmSessions: 'Recent sessions',
+        llmActiveSessions: 'Active sessions',
         llmAlertTitle: 'Model-call anomaly',
         llmAlertCoalesced: 'new model-call anomalies',
         llmOpenUsage: 'Open Plugins → Usage to review.',
@@ -721,12 +723,11 @@ window.__ModuleLoader__.load({
         let stopped = false
         let timer = null
         let controller = null
+        let failures = 0
         async function poll() {
           if (stopped) return
           controller = new AbortController()
-          let timedOut = false
           const timeout = setTimeout(() => {
-            timedOut = true
             controller?.abort()
           }, 15000)
           try {
@@ -741,9 +742,16 @@ window.__ModuleLoader__.load({
               headers: { accept: 'application/json' },
               signal: controller.signal,
             })
-            if (!response.ok) return
+            if (!response.ok) {
+              failures += 1
+              return
+            }
             const payload = await response.json()
-            if (stopped || typeof payload?.feedId !== 'string' || !Number.isSafeInteger(payload?.latestAlertId)) return
+            if (typeof payload?.feedId !== 'string' || !Number.isSafeInteger(payload?.latestAlertId)) {
+              throw new Error('invalid LLM feed payload')
+            }
+            failures = 0
+            if (stopped) return
             const feedId = payload.feedId
             const latestId = Math.max(0, payload.latestAlertId)
             const baseline = stored === null
@@ -770,12 +778,16 @@ window.__ModuleLoader__.load({
             await notifyDesktopOnce(feedId, latestId, title, body)
             writeJsonStorage('sessionStorage', FEED_STORAGE_KEY, { feedId, after: latestId })
           } catch (error) {
-            if (error?.name === 'AbortError' && (stopped || timedOut)) return
+            if (error?.name === 'AbortError' && stopped) return
+            failures += 1
             // Keep the cursor and retry on the next interval.
           } finally {
             clearTimeout(timeout)
             controller = null
-            if (!stopped) timer = setTimeout(() => { void poll() }, 5000)
+            const delay = failures > 0
+              ? Math.min(60000, 5000 * (2 ** (failures - 1)))
+              : 5000
+            if (!stopped) timer = setTimeout(() => { void poll() }, delay)
           }
         }
         timer = setTimeout(() => { void poll() }, 1000)
@@ -1146,6 +1158,7 @@ window.__ModuleLoader__.load({
           const pauses = Array.isArray(llm.pauses) ? llm.pauses : []
           const autoPause = llm.preferences?.autoPause === true
           const windowStats = llm.window ?? { calls: 0, tokens: 0 }
+          const activeSessions = sessions.filter(session => session.running === true && session.paused !== true).length
           const unavailable = llm.available !== true || llm.enabled !== true
           const notifyLabel = notificationPermission === 'granted'
             ? t('llmNotifyTest')
@@ -1292,6 +1305,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'pum-metrics', key: 'metrics' },
               metric(t('llmWindowCalls'), String(windowStats.calls ?? 0), false),
               metric(t('llmWindowTokens'), String(windowStats.tokens ?? 0), false),
+              metric(t('llmActiveSessions'), String(activeSessions), false),
               metric(t('llmAlerts'), String(llmAlerts.length), llmAlerts.length > 0),
               metric(t('llmPausedCount'), String(pauses.length), pauses.length > 0),
             ),

@@ -25,16 +25,16 @@ The **Enable** / **Disable** button on a card calls DSH's plugin manager for tha
 
 The watchdog observes DSH's `llm/stream` boundary, so it sees streaming model requests (including calls made inside a plugin that stay on DSH's model path), not just tool calls. For each session it keeps a rolling window, default 5 minutes, and creates a session-level alert when:
 
-- at least 5 model attempts happen with no durable session event (no progress) between them;
+- at least 5 model attempts happen without a task-progress event between them. Task progress means a user message, a tool call, or a tool result (goal/task progress counts too); step and request bookkeeping, assistant attempt/message outcomes, retries, and compaction events do not count;
 - at least 3 attempts happen while that session has no running agent;
 - at least 8 attempts in the window report at least 300000 tokens;
 - an open model request has no finish after 120 seconds.
 
 Alerts are session-level. DSH does not put a plugin or bundle identity on a model call, so the monitor does not claim that a particular plugin caused an alert. `sessionStorage` keeps the model-call cursor per browser tab; `localStorage` plus Web Locks deduplicates desktop notifications across windows. A state reset gets a new feed id and the client re-baselines.
 
-The **Model calls** section shows the rolling window, recent alerts, paused sessions, and recent sessions. New alerts appear in an in-app `shell.overlay` notice and, after you allow desktop notifications in that section, as system notifications. The in-app notice and the poller load at app start, so the Usage tab does not have to be open. The first poll after enabling establishes a baseline; existing alerts are not replayed.
+The **Model calls** section shows the rolling window, recent alerts, paused sessions, and recent sessions. New alerts appear in an in-app `shell.overlay` notice and, after you allow desktop notifications in that section, as system notifications. The in-app notice and the poller load at app start, so the Usage tab does not have to be open. The first poll after enabling establishes a baseline; existing alerts are not replayed. Poller errors back off from 5 seconds to 60 seconds and reset after a successful poll.
 
-**Auto-pause** is off by default. When switched on, any new model-call alert pauses further model requests for that session. The pause is sticky: it lasts until you press **Resume** or switch Auto-pause off. Other sessions continue. Manual Resume clears that session's rolling windows and cooldown, so it cannot immediately re-pause. Calls made outside DSH's model runtime are not affected.
+**Auto-pause** is off by default. When switched on, any new model-call alert pauses further model requests for that session. The pause is sticky: it lasts until you press **Resume** or switch Auto-pause off. Other sessions continue. Manual Resume clears that session's rolling windows and cooldown, so it cannot immediately re-pause. Paused calls fail by throwing a coded error from the model stream, outside DSH's request-error retry path, so even a retry policy that retries every failure cannot turn the pause into an endless loop. Calls made outside DSH's model runtime are not affected.
 
 ## What is authoritative, and what is inferred
 
@@ -122,5 +122,8 @@ Stats are stored locally at `$DSH_HOME/plugin-usage-monitor/<profile>.json`. The
 - Tool history is kept only through recorded statistics and source scanning; there is no durable per-tool ownership table independent of the bundle source.
 - Model-call alerts cannot identify a plugin package, and a model request a plugin sends directly outside DSH's model runtime is invisible to the watchdog and cannot be paused.
 - Token rules depend on provider-reported usage. When some calls omit usage, the token rule is evaluated over the reported subtotal as a lower bound and the alert marks the data partial.
+- Provider-reported token totals can include cached prompt tokens, so a heavy but healthy session can reach the default token budget. If that is undesirable, raise `llmWatch.tokenCalls` / `tokenBudget`; the defaults are first-pass tuning values.
 - Auto-pause can block new calls through DSH but cannot cancel a model request already in flight. It is an opt-in heuristic, not a guarantee against every token source.
+- A thrown pause failure reaches every consumer of that model stream, not only the agent loop; other DSH stream consumers must propagate it like a provider failure.
+- An active LLM pause on a session left inactive for `retentionDays` is pruned along with that session. Resume before expiry if that matters.
 - Desktop notifications require permission and a running DSH client; the in-app notice is shown only while the app is open.

@@ -115,8 +115,10 @@ chunks) separated from the Cordis wiring. The wiring owns the `llm/stream` subsc
 agent/session listeners:
 
 - seed live agents at start, then maintain running/idle state from `agent/status`;
-- record a durable-progress timestamp from `session/event` per session, ignoring live streaming
-  frames that are not durable session events;
+- record a durable-progress timestamp from `session/event` per session only for task-progress
+  events (`user/message`, `tool/call`, `tool/result`, and goal/task progress when present), ignoring
+  step/request bookkeeping, assistant attempt/message outcomes, retries, compaction events, and
+  live streaming frames;
 - a session without a live running agent counts as idle.
 
 Calls without a `sessionId` are ignored for per-session rules and cannot be paused. They must not
@@ -134,7 +136,7 @@ Default thresholds live under a new `llmWatch` config block (editable in the pro
 
 | Rule | Fires when (within `windowMs`) | Default |
 | --- | --- | --- |
-| No-progress loop | at least `loopCalls` attempted calls and no durable `session/event` between the first call and now | 5 calls, 300000 ms |
+| No-progress loop | at least `loopCalls` attempted calls and no durable task-progress event between the first call and now | 5 calls, 300000 ms |
 | Idle burn | at least `idleCalls` calls while the session has no running agent | 3 calls, 300000 ms |
 | Token burn | at least `tokenCalls` attempted calls and at least `tokenBudget` reported tokens | 8 calls, 300000 tokens, 300000 ms |
 | Stalled call | an open call has no finish after `stallMs` | 120000 ms |
@@ -327,3 +329,25 @@ The existing tool summary, filters, plugin cards, and alert list stay in place.
   set and ignore live streaming frames.
 - Alert storage counts, session-pruning caps, and any small helper modules, within the stated
   retention and privacy constraints.
+
+## Implementation resolutions (2026-12-15)
+
+- The no-progress whitelist is `user/message`, `tool/call`, `tool/result`, plus `goal/*` and
+  `task/*` prefixes. A still-matching session can alert again after cooldown; a stalled alert
+  records `thresholds` and a `stall` snapshot (`openCalls`, `longestMs`, `thresholdMs`) and is not
+  limited by a permanent per-call flag.
+- Live agent runtime objects expose `status`; the Host seeds running state from it, reads
+  `agent/created` status, and clears running on `agent/disposed`.
+- Trigger logic stays in `lib/llm-watch.js`. The wrapper records a consumer stopping after a finish
+  chunk as completed, and a thrown `AbortError` as aborted.
+- A paused session's call throws a coded `LlmError` (falling back to a coded `Error`) from the
+  `llm/stream` listener before calling `next()`. DSH's agent loop classifies a thrown stream error
+  outside its `agent/request-error` waterfall, so the retry plugin — including `always` mode — does
+  not see it. Other stream consumers must propagate this failure like a provider failure.
+- The overview sums the rolling window across all sessions before limiting the displayed list to
+  20. The client poller backs off 5s→60s on errors and resets after success. Feed cursors are
+  per-tab `sessionStorage`; desktop notification dedupe uses `localStorage` plus Web Locks.
+- The approved token rule continues to use `usage.totalTokens` when present. Those provider totals
+  can include cached prompt tokens, and live reload produced `token_burn` alerts on heavy sessions.
+  The defaults remain first-pass values; thresholds stay configurable and Auto-pause is off by
+  default.

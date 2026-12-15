@@ -165,6 +165,42 @@ test('normalizeState keeps valid LLM aggregates, alerts, pauses, and preferences
   assert.equal(s.llm.nextAlertId, 4)
 })
 
+test('normalizeState preserves alert thresholds and stall detail', () => {
+  const raw = {
+    version: 1,
+    startedAt: 1000,
+    tools: {},
+    alerts: [],
+    brakes: [],
+    llm: {
+      feedId: 'f',
+      nextAlertId: 2,
+      sessions: {},
+      alerts: [{
+        id: 1,
+        createdAt: 100,
+        sessionId: 's1',
+        reasons: ['stalled'],
+        thresholds: {
+          windowMs: 300000,
+          loopCalls: 5,
+          idleCalls: 3,
+          tokenCalls: 8,
+          tokenBudget: 300000,
+          stallMs: 120000,
+          cooldownMs: 600000,
+        },
+        stall: { openCalls: 1, longestMs: 120500, thresholdMs: 120000 },
+      }],
+      pauses: [],
+      preferences: {},
+    },
+  }
+  const s = normalizeState(raw, 5000)
+  assert.deepEqual(s.llm.alerts[0].thresholds, raw.llm.alerts[0].thresholds)
+  assert.deepEqual(s.llm.alerts[0].stall, raw.llm.alerts[0].stall)
+})
+
 test('pruneState drops old LLM alerts, sessions, and pauses', () => {
   const now = 1_900_000_000_000
   const old = now - 40 * 86400000

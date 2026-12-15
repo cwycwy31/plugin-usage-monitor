@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { normalizeConfig } from './lib/config.js'
 import { loadState, resolveStatePath, saveState } from './lib/state.js'
 import { Monitor, brakeDenialMessage } from './lib/monitor.js'
-import { LlmWatch, wrapLlmStream } from './lib/llm-watch.js'
+import { LlmWatch, wrapLlmStream, isLlmProgressEvent, agentRunning } from './lib/llm-watch.js'
 import { mergeToolOwners, scanPackageTools } from './lib/ownership.js'
 import { buildPluginViews } from './lib/views.js'
 import {
@@ -340,21 +340,30 @@ export async function apply(ctx, rawConfig = {}) {
 
   if (config.llmWatch.enabled) {
     try {
-      for (const agent of ctx.get('agents')?.list?.() ?? []) {
-        if (typeof agent?.id === 'string') llmWatch.setSessionRunning(agent.id, true)
+      const listed = ctx.get('agents')?.list?.()
+      const agents = typeof listed?.then === 'function' ? await listed : listed
+      for (const agent of Array.isArray(agents) ? agents : []) {
+        if (typeof agent?.id === 'string') llmWatch.setSessionRunning(agent.id, agentRunning(agent))
       }
     } catch {
       // The agents service is optional; status events still maintain the state.
     }
     ctx.on('agent/created', payload => {
-      if (typeof payload?.agent?.id === 'string') llmWatch.setSessionRunning(payload.agent.id, true)
+      if (typeof payload?.agent?.id === 'string') {
+        llmWatch.setSessionRunning(payload.agent.id, agentRunning(payload.agent))
+      }
     })
     ctx.on('agent/status', payload => {
       if (typeof payload?.agent?.id !== 'string') return
       llmWatch.setSessionRunning(payload.agent.id, payload.status === 'running')
     })
-    ctx.on('session/event', session => {
-      if (typeof session?.id === 'string') llmWatch.recordProgress(session.id)
+    ctx.on('agent/disposed', payload => {
+      if (typeof payload?.agent?.id === 'string') llmWatch.setSessionRunning(payload.agent.id, false)
+    })
+    ctx.on('session/event', (session, event) => {
+      if (typeof session?.id === 'string' && isLlmProgressEvent(event)) {
+        llmWatch.recordProgress(session.id)
+      }
     })
     if (typeof ctx.inject === 'function') {
       ctx.inject(['llm'], sub => {
