@@ -5,6 +5,7 @@
 **See which DeepSeek Harness plugins are actually used, which are slow or failing, and where your model calls are going.**
 
 [![Tests](https://github.com/cwycwy31/plugin-usage-monitor/actions/workflows/test.yml/badge.svg)](https://github.com/cwycwy31/plugin-usage-monitor/actions/workflows/test.yml)
+[![npm](https://img.shields.io/npm/v/dsh-plugin-usage-monitor)](https://www.npmjs.com/package/dsh-plugin-usage-monitor)
 [![Latest release](https://img.shields.io/github/v/release/cwycwy31/plugin-usage-monitor)](https://github.com/cwycwy31/plugin-usage-monitor/releases)
 [![DeepSeek Harness plugin](https://img.shields.io/badge/DeepSeek-Harness%20plugin-4C7DF0)](https://github.com/cwycwy31/plugin-usage-monitor)
 
@@ -14,20 +15,23 @@ It tracks tool calls per installed bundle, flags unused, suspicious, or incompat
 
 ## Install
 
-1. Clone this repository:
+Requires DSH 0.3.0-rc.2 or newer.
 
-   ```bash
-   git clone https://github.com/cwycwy31/plugin-usage-monitor.git
-   ```
-
-2. In DSH, open **Plugins** and choose **Add plugin** to install the cloned `plugin-usage-monitor` directory. The plugin manager adds the profile dependency and loader patch; no global npm install is needed. If you downloaded a ZIP instead, extract it and select the extracted folder.
-3. Open **Plugins → Usage** (**Plugins → 使用情况** in Chinese). Enable the bundle first if it is not already enabled.
-
-Or install from the command line:
+From the DSH plugin market, open **Plugins → Plugin Market** (**插件 → 插件市场**), search for **Plugin usage monitor** (`dsh-plugin-usage-monitor`), and install it. Or install from the command line:
 
 ```bash
-dsh plugin --profile <name> add github:cwycwy31/plugin-usage-monitor
+dsh plugin --profile <name> add dsh-plugin-usage-monitor
 ```
+
+For local development, clone this repository and install the directory:
+
+```bash
+git clone https://github.com/cwycwy31/plugin-usage-monitor.git
+```
+
+In DSH, open **Plugins** and choose **Add plugin** to install the cloned `plugin-usage-monitor` directory. The plugin manager adds the profile dependency and loader patch; no global npm install is needed. If you downloaded a ZIP instead, extract it and select the extracted folder. Alternatively, install the GitHub source with `dsh plugin --profile <name> add github:cwycwy31/plugin-usage-monitor`.
+
+Open **Plugins → Usage** (**Plugins → 使用情况** in Chinese). Enable the bundle first if it is not already enabled.
 
 ## What you get
 

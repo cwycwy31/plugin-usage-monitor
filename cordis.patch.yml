@@ -1,3 +1,3 @@
 - insert:
     - id: plugin-usage-monitor
-      name: '@local/plugin-usage-monitor'
+      name: 'dsh-plugin-usage-monitor'

@@ -257,7 +257,7 @@ export async function apply(ctx, rawConfig = {}) {
       ignoredSuspiciousPlugins: state.ignoredSuspiciousPlugins,
     })
     const llmCandidates = selectLlmCandidates(views.plugins, llmCandidateNames, {
-      exclude: ['plugin-usage-monitor', '@local/plugin-usage-monitor'],
+      exclude: ['plugin-usage-monitor', 'dsh-plugin-usage-monitor'],
       limit: 12,
     })
     inventory = {
@@ -311,7 +311,7 @@ export async function apply(ctx, rawConfig = {}) {
     if (pluginManager === undefined || typeof pluginManager.removeBundle !== 'function') {
       throw new Error('Plugin manager is not available')
     }
-    if (name === '@local/plugin-usage-monitor') {
+    if (name === 'dsh-plugin-usage-monitor') {
       throw new Error('The monitor cannot uninstall itself from its own page')
     }
     const target = inventory.plugins.find(plugin => plugin.name === name)

@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@local/plugin-usage-monitor',
+  id: 'dsh-plugin-usage-monitor',
   factory(require) {
     const React = require('react')
     const h = React.createElement
@@ -1587,7 +1587,7 @@ window.__ModuleLoader__.load({
           const pluginId = pluginAnchorId(plugin.name)
           const calls = plugin.calls ?? 0
           const ignored = plugin.ignored === true
-          const canUninstall = plugin.removable === true && plugin.name !== '@local/plugin-usage-monitor'
+          const canUninstall = plugin.removable === true && plugin.name !== 'dsh-plugin-usage-monitor'
           const uninstallBusy = uninstalling.has(plugin.name)
           const confirmingUninstall = uninstallConfirm === plugin.name
           const showIssues = issues.length > 0 && !ignored

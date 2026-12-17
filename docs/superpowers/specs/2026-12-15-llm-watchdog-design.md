@@ -2,7 +2,7 @@
 
 Date: 2026-12-15
 Status: Approved (2026-12-15)
-Scope: `@local/plugin-usage-monitor`
+Scope: `dsh-plugin-usage-monitor`
 
 ## Why
 
