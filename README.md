@@ -33,6 +33,8 @@ In DSH, open **Plugins** and choose **Add plugin** to install the cloned `plugin
 
 Open **Plugins → Usage** (**Plugins → 使用情况** in Chinese). Enable the bundle first if it is not already enabled.
 
+> DSH's pnpm supply-chain policy holds a newly published npm version for up to 24 hours. If the plugin market shows the new version as waiting, wait for the window to pass, or allow that exact version in the profile's `pnpm-workspace.yaml` under `minimumReleaseAgeExclude`.
+
 ## What you get
 
 The **Usage** tab shows:
