@@ -46,7 +46,7 @@ Plugin cards show a short Chinese description. Known profile bundles use curated
 
 The watchdog observes DSH's `llm/stream` boundary, so it sees streaming model requests (including calls made inside a plugin that stay on DSH's model path), not just tool calls. For each session it keeps a rolling window, default 5 minutes, and creates a session-level alert when:
 
-- at least 5 model attempts happen without a task-progress event between them. Task progress means a user message, a tool call, or a tool result (goal/task progress counts too); step and request bookkeeping, assistant attempt/message outcomes, retries, and compaction events do not count;
+- at least 5 non-failed, non-aborted model attempts happen without a task-progress event between them. Failed and aborted attempts (for example DSH's automatic retries after a transport error) do not count toward this rule. Task progress means a user message, a tool call, or a tool result (goal/task progress counts too); step and request bookkeeping, assistant attempt/message outcomes, retries, and compaction events do not count;
 - at least 3 attempts happen while that session has no running agent;
 - at least 8 attempts in the window have at least 300000 effective tokens (input + output; cacheRead excluded);
 - an open model request has received no new chunk for 120 seconds.
@@ -129,7 +129,7 @@ Put a `config` mapping on the `plugin-usage-monitor` row in the profile's `cordi
 - `alerts.slowMs`: a call slower than this flags the tool as slow.
 - `llmWatch.enabled`: set to `false` to turn off the model-call watchdog and its section.
 - `llmWatch.windowMs`: rolling window for model-call attempts, default 300000 ms (10000–3600000).
-- `llmWatch.loopCalls`: attempts in the window required for a no-progress alert (1–1000).
+- `llmWatch.loopCalls`: non-failed, non-aborted attempts in the window required for a no-progress alert (1–1000).
 - `llmWatch.idleCalls`: attempts in the window required for an idle-burn alert (1–1000).
 - `llmWatch.tokenCalls` / `llmWatch.tokenBudget`: attempts and effective tokens required for a token-burn alert (cacheRead excluded).
 - `llmWatch.stallMs`: an open model call that has produced no chunk for this long is stalled, default 120000 ms (1000–3600000).
@@ -160,6 +160,7 @@ Stats are stored locally at `$DSH_HOME/plugin-usage-monitor/<profile>.json`. The
 - Stalled detection measures time since the last stream chunk, not total call duration. The monitor keeps the last-chunk timestamp for each open call in memory but does not persist a full chunk timeline, so slow generation that emits no chunks cannot be distinguished from network silence.
 - Auto-pause can block new calls through DSH but cannot cancel a model request already in flight. It is an opt-in heuristic, not a guarantee against every token source.
 - A thrown pause failure reaches every consumer of that model stream, not only the agent loop; other DSH stream consumers must propagate it like a provider failure.
+- Repeated failed model requests do not trigger the no-progress rule, so DSH's automatic transport retries are not reported as a plugin loop; they still appear in the failed counts of an alert that fires for another reason.
 - The copied issue report contains only monitor metadata (session ids/titles, counts, tokens, reasons, purposes, thresholds, and candidate names), never prompt or response text. Copying does not pause calls, cancel an in-flight request, or change plugin config; candidate inference and plugin actions can be wrong, so verify before disabling anything.
 - An active LLM pause on a session left inactive for `retentionDays` is pruned along with that session. Resume before expiry if that matters.
 - Desktop notifications require permission and a running DSH client; the in-app notice is shown only while the app is open.

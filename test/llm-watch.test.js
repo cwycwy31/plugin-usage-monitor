@@ -140,6 +140,27 @@ test('durable progress since the first call suppresses the loop alert', () => {
   assert.equal(state.llm.alerts.length, 0)
 })
 
+test('failed and aborted attempts do not count toward the no-progress loop', () => {
+  const { watch, state } = setup(quiet({ loopCalls: 2 }))
+  watch.setSessionRunning('s1', true)
+  const failed = request(watch)
+  watch.endRequest(failed, { error: new Error('TRANSPORT') })
+  const aborted = request(watch)
+  watch.endRequest(aborted, { aborted: true })
+  assert.equal(state.llm.alerts.length, 0)
+  const completed = request(watch)
+  watch.endRequest(completed)
+  assert.equal(state.llm.alerts.length, 0)
+  request(watch)
+  assert.equal(state.llm.alerts.length, 1)
+  const alert = state.llm.alerts[0]
+  assert.ok(alert.reasons.includes('no_progress'))
+  assert.equal(alert.attempts, 4)
+  assert.equal(alert.completed, 1)
+  assert.equal(alert.failed, 1)
+  assert.equal(alert.aborted, 1)
+})
+
 test('calls started while the agent was running do not become idle burn after it stops', () => {
   const { watch, state } = setup(quiet({ idleCalls: 2 }))
   watch.setSessionRunning('s1', true)

@@ -106,6 +106,7 @@ service is absent. Register one `llm/stream` listener that observes and passes t
 - Propagate aborts and errors unchanged. An attempted call counts in the rolling window from the
   moment it starts; usage reported before an error or abort still counts toward token totals.
   Completion is not required for call-based rules, and no call outcome counts as durable progress.
+  Known failed or aborted attempts do not count toward the no-progress threshold.
 - Track open requests for the stall rule. A request is stalled when it has produced no chunk for
   `llmWatch.stallMs`; the last-chunk timestamp is kept in memory per request and chunk activity
   resets the timer. A timer is cleared on finish, abort, or plugin unload.
@@ -138,7 +139,7 @@ Default thresholds live under a new `llmWatch` config block (editable in the pro
 
 | Rule | Fires when (within `windowMs`) | Default |
 | --- | --- | --- |
-| No-progress loop | at least `loopCalls` attempted calls and no durable task-progress event between the first call and now | 5 calls, 300000 ms |
+| No-progress loop | at least `loopCalls` non-failed, non-aborted attempted calls and no durable task-progress event between the first call and now | 5 calls, 300000 ms |
 | Idle burn | at least `idleCalls` calls while the session has no running agent | 3 calls, 300000 ms |
 | Token burn | at least `tokenCalls` attempted calls and at least `tokenBudget` effective tokens (input + output; cacheRead excluded) | 8 calls, 300000 effective tokens, 300000 ms |
 | Stalled call | an open call has produced no chunk for `stallMs` | 120000 ms |
