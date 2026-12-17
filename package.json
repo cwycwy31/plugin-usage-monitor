@@ -3,6 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "description": "在插件页看每个插件用了几次、哪里慢或报错，也能看模型调用的 token 和异常；发现问题可一键复制交给 AI 排查。",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cwycwy31/plugin-usage-monitor.git"
+  },
+  "homepage": "https://github.com/cwycwy31/plugin-usage-monitor#readme",
+  "bugs": {
+    "url": "https://github.com/cwycwy31/plugin-usage-monitor/issues"
+  },
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -19,6 +27,7 @@
     "locale/*.json",
     "docs",
     "icon.svg",
+    "assets",
     "README.md"
   ],
   "scripts": {

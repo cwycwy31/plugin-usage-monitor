@@ -1,15 +1,36 @@
-# Plugin usage monitor
+<img src="icon.svg" width="64" height="64" alt="Plugin usage monitor icon" align="right">
 
-Shows which installed DSH plugin bundles are actually used, which look suspicious, pauses a failing tool in one Session when it starts looping, and watches model traffic for runaway token consumption.
+# Plugin usage monitor for DeepSeek Harness
 
-## Where it is
+**See which DeepSeek Harness plugins are actually used, which are slow or failing, and where your model calls are going.**
 
-Install this bundle in the current profile, reload the page, then open **Plugins → Usage** (**Plugins → 使用情况** when the UI is in Chinese). The tab shows:
+[![Tests](https://github.com/cwycwy31/plugin-usage-monitor/actions/workflows/test.yml/badge.svg)](https://github.com/cwycwy31/plugin-usage-monitor/actions/workflows/test.yml)
+[![Latest release](https://img.shields.io/github/v/release/cwycwy31/plugin-usage-monitor)](https://github.com/cwycwy31/plugin-usage-monitor/releases)
+[![DeepSeek Harness plugin](https://img.shields.io/badge/DeepSeek-Harness%20plugin-4C7DF0)](https://github.com/cwycwy31/plugin-usage-monitor)
+
+It tracks tool calls per installed bundle, flags unused, suspicious, or incompatible plugins, pauses failing tools when they loop, and watches DSH's model stream for no-progress loops, idle burns, token burn, and stalls. From the same page you can enable, disable, or uninstall plugins, inspect feature overlap, and copy a self-contained issue report for an AI.
+
+![Plugin usage monitor summary](assets/usage-summary.png)
+
+## Install
+
+1. Clone this repository:
+
+   ```bash
+   git clone https://github.com/cwycwy31/plugin-usage-monitor.git
+   ```
+
+2. In DSH, open **Plugins** and choose **Add plugin** to install the cloned `plugin-usage-monitor` directory. The plugin manager adds the profile dependency and loader patch; no global npm install is needed. If you downloaded a ZIP instead, extract it and select the extracted folder.
+3. Open **Plugins → Usage** (**Plugins → 使用情况** in Chinese). Enable the bundle first if it is not already enabled.
+
+## What you get
+
+The **Usage** tab shows:
 
 - a summary of enabled/installed bundles, unused candidates, suspicious bundles, bundles with no observable tools, bundles whose tool ownership could not be resolved, and paused tools;
 - clickable summary cards: filter cards apply their filter and scroll to the plugin list, **Feature overlap** scrolls to its groups, **Enabled / installed** scrolls to the plugin list, and **Paused** scrolls to the paused-tools section;
 - one card per profile-installed bundle with its status, recent use, calls, errors, error rate, latency, and attributed tools;
-- an **What is wrong** block on flagged cards that names the exact cause: version requirement vs current DSH, the failed plugin row and its error, or the affected tool with its error rate / slow-call threshold;
+- a **What is wrong** block on flagged cards that names the exact cause: version requirement vs current DSH, the failed plugin row and its error, or the affected tool with its error rate / slow-call threshold;
 - a **Copy issue for AI to fix** button on cards with an **What is wrong** block that copies the plugin name/version, status, issue details, diagnostics, tool health, and the suggested next step;
 - an **Ignore** button on suspicious cards that removes the plugin's suspicious marker and drops it from the suspicious count; ignored cards stay under **All** with an **Unignore** button;
 - a **Feature overlap** section that groups installed plugins whose names, descriptions, or tools suggest the same kind of capability; the summary shows the group count;
@@ -164,3 +185,7 @@ Stats are stored locally at `$DSH_HOME/plugin-usage-monitor/<profile>.json`. The
 - The copied issue report contains only monitor metadata (session ids/titles, counts, tokens, reasons, purposes, thresholds, and candidate names), never prompt or response text. Copying does not pause calls, cancel an in-flight request, or change plugin config; candidate inference and plugin actions can be wrong, so verify before disabling anything.
 - An active LLM pause on a session left inactive for `retentionDays` is pruned along with that session. Resume before expiry if that matters.
 - Desktop notifications require permission and a running DSH client; the in-app notice is shown only while the app is open.
+
+## Feedback
+
+Bug reports and feature requests are welcome in [GitHub Issues](https://github.com/cwycwy31/plugin-usage-monitor/issues). If this plugin saves you time, a star helps others find it.
