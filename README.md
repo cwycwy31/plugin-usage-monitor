@@ -23,6 +23,12 @@ It tracks tool calls per installed bundle, flags unused, suspicious, or incompat
 2. In DSH, open **Plugins** and choose **Add plugin** to install the cloned `plugin-usage-monitor` directory. The plugin manager adds the profile dependency and loader patch; no global npm install is needed. If you downloaded a ZIP instead, extract it and select the extracted folder.
 3. Open **Plugins → Usage** (**Plugins → 使用情况** in Chinese). Enable the bundle first if it is not already enabled.
 
+Or install from the command line:
+
+```bash
+dsh plugin --profile <name> add github:cwycwy31/plugin-usage-monitor
+```
+
 ## What you get
 
 The **Usage** tab shows:
